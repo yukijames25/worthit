@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Transaction } from '../types';
-import { applyUpdate } from './useTransactions';
+import { applyUpdate, shouldPersistLocal } from './useTransactions';
 
 const base: Transaction = {
   id: 'x1',
@@ -59,5 +59,21 @@ describe('applyUpdate', () => {
     const copy = { ...base };
     applyUpdate(base, { type: 'income', amount: 1, category: 'a', memo: '', date: 0 });
     expect(base).toEqual(copy);
+  });
+});
+
+describe('shouldPersistLocal', () => {
+  it('ローカルから読んだ記録だけを LocalStorage に書く', () => {
+    expect(shouldPersistLocal({ cloudReady: false, loading: false, loadedFrom: 'local' })).toBe(true);
+  });
+  it('読み込み前・読み込み中は書かない（空配列で上書きしない）', () => {
+    expect(shouldPersistLocal({ cloudReady: false, loading: false, loadedFrom: null })).toBe(false);
+    expect(shouldPersistLocal({ cloudReady: false, loading: true, loadedFrom: 'local' })).toBe(false);
+  });
+  it('ログアウト直後、まだクラウドの記録を持っている間は書かない', () => {
+    expect(shouldPersistLocal({ cloudReady: false, loading: false, loadedFrom: 'cloud' })).toBe(false);
+  });
+  it('クラウドモードでは書かない', () => {
+    expect(shouldPersistLocal({ cloudReady: true, loading: false, loadedFrom: 'local' })).toBe(false);
   });
 });

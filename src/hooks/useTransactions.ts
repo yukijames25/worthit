@@ -210,6 +210,18 @@ export function applyUpdate(t: Transaction, patch: UpdateInput): Transaction {
   };
 }
 
+/**
+ * LocalStorage に書いてよいか。ローカルから読み込んだ記録だけを書き戻す
+ * （クラウドの記録をログアウト直後にローカルへ書き写さない）。
+ */
+export function shouldPersistLocal(s: {
+  cloudReady: boolean;
+  loading: boolean;
+  loadedFrom: 'local' | 'cloud' | null;
+}): boolean {
+  return !s.cloudReady && !s.loading && s.loadedFrom === 'local';
+}
+
 export interface UseTransactionsState {
   transactions: Transaction[];
   totals: { income: number; expense: number; net: number };
@@ -240,7 +252,16 @@ export function useTransactions(): UseTransactionsState {
   const cloudReady = mode === 'authenticated' && !!supabase && !!user;
   const userId = user?.id ?? null;
 
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  // ローカルモードでは最初から LocalStorage の中身で始める。
+  // 空配列で始めると、初回の保存 effect が読み込みより先に [] を書き込むことがある
+  // （StrictMode の effect 二重実行・読み込み直後にタブを閉じた場合など）。
+  const [transactions, setTransactions] = useState<Transaction[]>(() =>
+    cloudReady ? [] : readLocalStorage(),
+  );
+  /** いまの transactions がどこから読んだものか。保存先を取り違えないために使う。 */
+  const [loadedFrom, setLoadedFrom] = useState<'local' | 'cloud' | null>(
+    cloudReady ? null : 'local',
+  );
   const [loading, setLoading] = useState<boolean>(cloudReady);
   const [error, setError] = useState<string | null>(null);
   const [migrationCandidate, setMigrationCandidate] = useState<
@@ -282,6 +303,7 @@ export function useTransactions(): UseTransactionsState {
         }
         const cloudTx = (data ?? []).map(rowToTransaction);
         setTransactions(cloudTx);
+        setLoadedFrom('cloud');
         setLoading(false);
         setError(null);
 
@@ -295,6 +317,7 @@ export function useTransactions(): UseTransactionsState {
         }
       } else {
         setTransactions(readLocalStorage());
+        setLoadedFrom('local');
         setLoading(false);
       }
     }
@@ -307,9 +330,10 @@ export function useTransactions(): UseTransactionsState {
 
   // LocalStorage への保存（cloud モードでは行わない）
   useEffect(() => {
-    if (loading) return;
-    if (!cloudReady) writeLocalStorage(transactions);
-  }, [transactions, cloudReady, loading]);
+    if (shouldPersistLocal({ cloudReady, loading, loadedFrom })) {
+      writeLocalStorage(transactions);
+    }
+  }, [transactions, cloudReady, loading, loadedFrom]);
 
   // --- Mutations ---
 
