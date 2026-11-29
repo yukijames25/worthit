@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# ローカルの秘密メモ（絶対にコミットしない）
+secretcode_*.txt
+*secret*.txt
