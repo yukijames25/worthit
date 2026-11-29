@@ -46,11 +46,14 @@ The webhook is what tells worthit "this user just upgraded" / "this user just ca
 
 1. <https://dashboard.stripe.com/test/webhooks> → **「エンドポイントを追加」** / "Add endpoint"
 2. **Endpoint URL**: `https://worthit-sigma.vercel.app/api/stripe-webhook` (your Vercel domain + `/api/stripe-webhook`)
-3. **Events to send**: select these 4:
+3. **Events to send**: select these 7 (the handler re-fetches the subscription for each, so order and duplicates don't matter — see `docs/OPERATIONS.md`):
    - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
    - `customer.subscription.created`
    - `customer.subscription.updated`
    - `customer.subscription.deleted`
+   - `customer.subscription.paused`
+   - `customer.subscription.resumed`
 4. Click **「イベントを追加」** / "Add events"
 5. After creating, click the endpoint to view details
 6. Find **Signing secret** — click **「Reveal」** / "Reveal" → copy (`whsec_…`). → `STRIPE_WEBHOOK_SECRET`
