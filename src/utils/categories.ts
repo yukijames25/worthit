@@ -14,11 +14,19 @@ export const DEFAULT_CATEGORIES: CategoryMeta[] = [
     kind: 'dining',
   },
   {
+    label: '食費',
+    emoji: '🛒',
+    color: '#84CC16',
+    gradient: 'from-lime-400 to-green-500',
+    hint: 'スーパー・自炊・コンビニ',
+    kind: 'daily',
+  },
+  {
     label: '日用品',
     emoji: '🧺',
     color: '#4FC3A1',
     gradient: 'from-emerald-400 to-teal-500',
-    hint: '食材・消耗品・生活費',
+    hint: '消耗品・生活雑貨',
     kind: 'daily',
   },
   {

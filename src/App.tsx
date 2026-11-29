@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
 import { StatementScreen } from './components/StatementScreen';
@@ -6,17 +7,8 @@ import { InputSheet } from './components/InputSheet';
 import { LoginScreen } from './components/LoginScreen';
 import { MigrationPrompt } from './components/MigrationPrompt';
 import { UpdateBanner } from './components/UpdateBanner';
-import { CategoryManager } from './components/CategoryManager';
-import { RecurringManager } from './components/RecurringManager';
-import { CategoryBudgetEditor } from './components/CategoryBudgetEditor';
-import { PdfReportTemplate } from './components/PdfReportTemplate';
-import { ImageLightbox } from './components/ImageLightbox';
-import { HouseholdManager } from './components/HouseholdManager';
 import { HouseholdSwitcher } from './components/HouseholdSwitcher';
 import { InviteAcceptPrompt } from './components/InviteAcceptPrompt';
-import { NotionSettings } from './components/NotionSettings';
-import { AiCoachSheet } from './components/AiCoachSheet';
-import { UpgradeSheet } from './components/pro/UpgradeSheet';
 import { generatePdfFromNode } from './utils/pdfReport';
 import { toDateKey } from './utils/format';
 import { countImagesThisMonth } from './utils/image';
@@ -29,7 +21,7 @@ import { useRecurring } from './hooks/useRecurring';
 import { useSubscription } from './hooks/useSubscription';
 import { diagnose } from './utils/scoring';
 import { useTranslation } from './i18n/useTranslation';
-import type { ScreenId } from './types';
+import type { ScreenId, Transaction } from './types';
 
 // recharts / heavy result tree は遅延ロード
 const AdviceScreen = lazy(() =>
@@ -41,6 +33,51 @@ const ResultScreen = lazy(() =>
 const SettingsScreen = lazy(() =>
   import('./components/SettingsScreen').then((m) => ({
     default: m.SettingsScreen,
+  })),
+);
+
+// 開くまで要らないシート類も遅延ロード（初回ロードの JS を減らす）
+const CategoryManager = lazy(() =>
+  import('./components/CategoryManager').then((m) => ({
+    default: m.CategoryManager,
+  })),
+);
+const RecurringManager = lazy(() =>
+  import('./components/RecurringManager').then((m) => ({
+    default: m.RecurringManager,
+  })),
+);
+const CategoryBudgetEditor = lazy(() =>
+  import('./components/CategoryBudgetEditor').then((m) => ({
+    default: m.CategoryBudgetEditor,
+  })),
+);
+const HouseholdManager = lazy(() =>
+  import('./components/HouseholdManager').then((m) => ({
+    default: m.HouseholdManager,
+  })),
+);
+const NotionSettings = lazy(() =>
+  import('./components/NotionSettings').then((m) => ({
+    default: m.NotionSettings,
+  })),
+);
+const AiCoachSheet = lazy(() =>
+  import('./components/AiCoachSheet').then((m) => ({ default: m.AiCoachSheet })),
+);
+const UpgradeSheet = lazy(() =>
+  import('./components/pro/UpgradeSheet').then((m) => ({
+    default: m.UpgradeSheet,
+  })),
+);
+const ImageLightbox = lazy(() =>
+  import('./components/ImageLightbox').then((m) => ({
+    default: m.ImageLightbox,
+  })),
+);
+const PdfReportTemplate = lazy(() =>
+  import('./components/PdfReportTemplate').then((m) => ({
+    default: m.PdfReportTemplate,
   })),
 );
 
@@ -90,18 +127,49 @@ export default function App() {
   );
 }
 
+interface ToastState {
+  id: number;
+  message: string;
+  undo?: () => void;
+}
+
+/** PDF テンプレートが遅延ロード・描画されるまで待つ。 */
+function waitForNode(
+  ref: React.RefObject<HTMLDivElement | null>,
+  timeoutMs = 8000,
+): Promise<HTMLDivElement> {
+  return new Promise((resolve, reject) => {
+    const started = performance.now();
+    const tick = () => {
+      if (ref.current) {
+        resolve(ref.current);
+      } else if (performance.now() - started > timeoutMs) {
+        reject(new Error('PDF template did not render in time'));
+      } else {
+        requestAnimationFrame(tick);
+      }
+    };
+    tick();
+  });
+}
+
 function Shell() {
   const { t } = useTranslation();
   const screenMeta = useScreenMeta();
   const [screen, setScreen] = useState<ScreenId>('statement');
   const [inputOpen, setInputOpen] = useState(false);
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [statementFilter, setStatementFilter] = useState<'all' | 'unrated'>(
+    'all',
+  );
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [categoryEditorOpen, setCategoryEditorOpen] = useState(false);
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState<{ open: boolean; feature?: string }>(
     { open: false },
   );
   const [categoryBudgetOpen, setCategoryBudgetOpen] = useState(false);
-  const [pdfGenerating, setPdfGenerating] = useState(false);
+  const [pdfJob, setPdfJob] = useState<{ monthRef: number } | null>(null);
   const [lightboxPath, setLightboxPath] = useState<string | null>(null);
   const [householdMgrOpen, setHouseholdMgrOpen] = useState(false);
   const [notionOpen, setNotionOpen] = useState(false);
@@ -113,6 +181,8 @@ function Shell() {
     transactions,
     totals,
     add,
+    update,
+    restore,
     remove,
     cycleSatisfaction,
     reset,
@@ -134,22 +204,36 @@ function Shell() {
     void recurring.applyDue(add);
   }, [txLoading, recurring.loading, migrationCandidate, recurring, add]);
 
+  // トーストは 5 秒で自動的に消す
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  const showToast = (message: string, undo?: () => void) =>
+    setToast((prev) => ({ id: (prev?.id ?? 0) + 1, message, undo }));
+
   const result = useMemo(
     () => diagnose(transactions, customsMap),
     [transactions, customsMap],
   );
   const hasResult = result !== null;
 
-  const existingCategories = useMemo(() => {
-    const set = new Set<string>();
-    for (const t of transactions) set.add(t.category);
-    return Array.from(set);
-  }, [transactions]);
-
   const imageCountThisMonth = useMemo(
     () => countImagesThisMonth(transactions),
     [transactions],
   );
+
+  const openAdd = () => {
+    setEditing(null);
+    setInputOpen(true);
+  };
+
+  const goTo = (next: ScreenId) => {
+    if (next !== 'statement') setStatementFilter('all');
+    setScreen(next);
+  };
 
   const handleReset = () => {
     if (
@@ -157,9 +241,12 @@ function Shell() {
       window.confirm(t.confirm_deleteAll)
     ) {
       reset();
-      setScreen('statement');
+      goTo('statement');
     }
   };
+
+  const showFab =
+    screen === 'statement' && transactions.length > 0 && !inputOpen;
 
   return (
     <div
@@ -186,19 +273,20 @@ function Shell() {
         <main className="flex-1 overflow-y-auto app-scroll">
           {screen === 'statement' && (
             <StatementScreen
-              key="statement"
+              key={`statement-${statementFilter}`}
               transactions={transactions}
-              income={totals.income}
-              expense={totals.expense}
-              net={totals.net}
               budget={budget}
               loadError={txError}
               onCycleSatisfaction={cycleSatisfaction}
-              onRemove={remove}
-              onAdd={() => setInputOpen(true)}
+              onEdit={(tx) => {
+                setEditing(tx);
+                setInputOpen(true);
+              }}
+              onAdd={openAdd}
               onSeed={seed}
-              onOpenSettings={() => setScreen('settings')}
+              onOpenSettings={() => goTo('settings')}
               onOpenImage={(path) => setLightboxPath(path)}
+              initialFilter={statementFilter}
             />
           )}
           {screen === 'advice' && (
@@ -209,13 +297,17 @@ function Shell() {
                 expense={totals.expense}
                 income={totals.income}
                 result={result}
-                onOpenResult={() => setScreen('result')}
+                onOpenResult={() => goTo('result')}
+                onRateUnrated={() => {
+                  setStatementFilter('unrated');
+                  setScreen('statement');
+                }}
                 isPro={subscription.isPro}
                 onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
                 recurringRules={recurring.rules}
                 onJumpToRecurring={() => {
                   // Pro 限定の遷移: 定期取引マネージャを開く
-                  setScreen('settings');
+                  goTo('settings');
                   setRecurringOpen(true);
                 }}
               />
@@ -227,7 +319,7 @@ function Shell() {
                 key="result"
                 result={result}
                 totalSpent={totals.expense}
-                onBackToStatement={() => setScreen('statement')}
+                onBackToStatement={() => goTo('statement')}
                 onReset={handleReset}
               />
             </Suspense>
@@ -267,18 +359,21 @@ function Shell() {
                 onOpenHousehold={() => setHouseholdMgrOpen(true)}
                 onOpenNotion={() => setNotionOpen(true)}
                 onOpenAiCoach={() => setAiCoachOpen(true)}
-                pdfGenerating={pdfGenerating}
+                pdfGenerating={pdfJob !== null}
                 onGeneratePdf={async () => {
                   if (!subscription.isPro) {
                     setUpgradeOpen({ open: true, feature: 'PDFレポート' });
                     return;
                   }
-                  if (!pdfTemplateRef.current) return;
-                  setPdfGenerating(true);
+                  if (pdfJob) return;
+                  const now = Date.now();
+                  // テンプレートは生成のあいだだけ描画する
+                  setPdfJob({ monthRef: now });
                   try {
+                    const node = await waitForNode(pdfTemplateRef);
                     await generatePdfFromNode({
-                      node: pdfTemplateRef.current,
-                      filename: `worthit-report-${toDateKey(Date.now())}.pdf`,
+                      node,
+                      filename: `worthit-report-${toDateKey(now)}.pdf`,
                     });
                   } catch (e) {
                     window.alert(
@@ -286,7 +381,7 @@ function Shell() {
                         (e instanceof Error ? e.message : String(e)),
                     );
                   } finally {
-                    setPdfGenerating(false);
+                    setPdfJob(null);
                   }
                 }}
               />
@@ -294,48 +389,91 @@ function Shell() {
           )}
         </main>
 
-        <BottomNav
-          active={screen}
-          onChange={setScreen}
-          hasResult={hasResult}
-        />
+        <BottomNav active={screen} onChange={goTo} hasResult={hasResult} />
       </div>
+
+      {/* 追加ボタン。スクロール位置に関係なく常に画面右下に固定する。
+          （transform の付いた要素の中に置くと fixed が効かなくなるので、ここに置く） */}
+      {showFab && (
+        <div className="fixed z-20 inset-x-0 bottom-[6.5rem] pointer-events-none">
+          <div className="mx-auto max-w-md px-5 flex justify-end">
+            <button
+              type="button"
+              data-fab
+              onClick={openAdd}
+              aria-label={t.addTitle}
+              className={[
+                'tap-shrink pointer-events-auto rounded-full size-14 flex items-center justify-center',
+                'bg-gradient-to-br from-brand-500 to-brand-400 text-white shadow-ios-lg',
+                'hover:from-brand-400 hover:to-brand-500',
+              ].join(' ')}
+            >
+              <Plus size={26} strokeWidth={2.6} />
+            </button>
+          </div>
+        </div>
+      )}
 
       <InputSheet
         open={inputOpen}
         onClose={() => setInputOpen(false)}
-        existingCategories={existingCategories}
-        onSubmit={(input) => add(input)}
+        transactions={transactions}
+        editing={editing}
+        onSubmit={(input) => {
+          const created = add(input);
+          showToast(t.toast_added, () => remove(created.id));
+        }}
+        onUpdate={(id, patch) => {
+          update(id, patch);
+          showToast(t.toast_updated);
+        }}
+        onDelete={(id) => {
+          const target = transactions.find((tx) => tx.id === id);
+          remove(id);
+          showToast(
+            t.toast_deleted,
+            target ? () => restore(target) : undefined,
+          );
+        }}
         isPro={subscription.isPro}
         imageCountThisMonth={imageCountThisMonth}
         onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
       />
 
-      <ImageLightbox
-        path={lightboxPath}
-        onClose={() => setLightboxPath(null)}
-      />
-
-      <HouseholdManager
-        open={householdMgrOpen}
-        onClose={() => setHouseholdMgrOpen(false)}
-        isPro={subscription.isPro}
-        onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
-      />
-
-      <NotionSettings
-        open={notionOpen}
-        onClose={() => setNotionOpen(false)}
-      />
-
-      <AiCoachSheet
-        open={aiCoachOpen}
-        onClose={() => setAiCoachOpen(false)}
-        transactions={transactions}
-        result={result}
-        isPro={subscription.isPro}
-        onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
-      />
+      {toast && !inputOpen && (
+        <div
+          className="fixed z-30 inset-x-0 bottom-[11rem] px-5 pointer-events-none"
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            data-toast
+            className={[
+              'mx-auto max-w-[17rem] pointer-events-auto rounded-2xl pl-4 pr-1.5 py-1.5 flex items-center justify-between gap-2 animate-fade-in',
+              'bg-ink-900 text-white shadow-ios-lg',
+              'dark:bg-night-100 dark:text-night-900',
+            ].join(' ')}
+          >
+            <span className="text-[0.8125rem] font-semibold">
+              ✓ {toast.message}
+            </span>
+            {toast.undo ? (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.undo?.();
+                  setToast(null);
+                }}
+                className="min-h-11 px-3 rounded-xl text-[0.8125rem] font-bold text-brand-300 dark:text-brand-600"
+              >
+                {t.toast_undo}
+              </button>
+            ) : (
+              <span className="min-h-11" />
+            )}
+          </div>
+        </div>
+      )}
 
       <InviteAcceptPrompt />
 
@@ -346,63 +484,106 @@ function Shell() {
         onDismiss={dismissMigration}
       />
 
-      <CategoryManager
-        open={categoryEditorOpen}
-        onClose={() => setCategoryEditorOpen(false)}
-        isPro={subscription.isPro}
-        onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
-      />
+      <Suspense fallback={null}>
+        {lightboxPath && (
+          <ImageLightbox
+            path={lightboxPath}
+            onClose={() => setLightboxPath(null)}
+          />
+        )}
 
-      <RecurringManager
-        open={recurringOpen}
-        onClose={() => setRecurringOpen(false)}
-        rules={recurring.rules}
-        onAdd={recurring.add}
-        onUpdate={recurring.update}
-        onRemove={recurring.remove}
-        onToggle={recurring.toggleActive}
-        isPro={subscription.isPro}
-        onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
-      />
+        {householdMgrOpen && (
+          <HouseholdManager
+            open
+            onClose={() => setHouseholdMgrOpen(false)}
+            isPro={subscription.isPro}
+            onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
+          />
+        )}
 
-      <UpgradeSheet
-        open={upgradeOpen.open}
-        feature={upgradeOpen.feature}
-        onClose={() => setUpgradeOpen({ open: false })}
-      />
+        {notionOpen && (
+          <NotionSettings open onClose={() => setNotionOpen(false)} />
+        )}
 
-      <CategoryBudgetEditor
-        open={categoryBudgetOpen}
-        onClose={() => setCategoryBudgetOpen(false)}
-        categories={expensePresets}
-        perCategory={perCategory}
-        onSet={setCategoryBudget}
-      />
+        {aiCoachOpen && (
+          <AiCoachSheet
+            open
+            onClose={() => setAiCoachOpen(false)}
+            transactions={transactions}
+            result={result}
+            isPro={subscription.isPro}
+            onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
+          />
+        )}
 
-      {/* PDF用の非表示テンプレート (html2canvas で画像化される) */}
-      <div
-        style={{
-          position: 'fixed',
-          left: -10000,
-          top: 0,
-          opacity: 0,
-          pointerEvents: 'none',
-        }}
-        aria-hidden
-      >
-        <PdfReportTemplate
-          ref={pdfTemplateRef}
-          monthRef={Date.now()}
-          transactions={transactions}
-          result={result}
-          userName={
-            (user?.user_metadata?.full_name as string | undefined) ??
-            (user?.user_metadata?.name as string | undefined) ??
-            user?.email ??
-            null
-          }
-        />
-      </div>
+        {categoryEditorOpen && (
+          <CategoryManager
+            open
+            onClose={() => setCategoryEditorOpen(false)}
+            isPro={subscription.isPro}
+            onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
+          />
+        )}
+
+        {recurringOpen && (
+          <RecurringManager
+            open
+            onClose={() => setRecurringOpen(false)}
+            rules={recurring.rules}
+            onAdd={recurring.add}
+            onUpdate={recurring.update}
+            onRemove={recurring.remove}
+            onToggle={recurring.toggleActive}
+            isPro={subscription.isPro}
+            onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
+          />
+        )}
+
+        {categoryBudgetOpen && (
+          <CategoryBudgetEditor
+            open
+            onClose={() => setCategoryBudgetOpen(false)}
+            categories={expensePresets}
+            perCategory={perCategory}
+            onSet={setCategoryBudget}
+          />
+        )}
+
+        {upgradeOpen.open && (
+          <UpgradeSheet
+            open
+            feature={upgradeOpen.feature}
+            onClose={() => setUpgradeOpen({ open: false })}
+          />
+        )}
+
+        {/* PDF用の非表示テンプレート (html2canvas で画像化される)。生成中だけ描画 */}
+        {pdfJob && (
+          <div
+            style={{
+              position: 'fixed',
+              left: -10000,
+              top: 0,
+              opacity: 0,
+              pointerEvents: 'none',
+            }}
+            aria-hidden
+          >
+            <PdfReportTemplate
+              ref={pdfTemplateRef}
+              monthRef={pdfJob.monthRef}
+              transactions={transactions}
+              result={result}
+              userName={
+                (user?.user_metadata?.full_name as string | undefined) ??
+                (user?.user_metadata?.name as string | undefined) ??
+                user?.email ??
+                null
+              }
+            />
+          </div>
+        )}
+      </Suspense>
     </div>
   );
 }

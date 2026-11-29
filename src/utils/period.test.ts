@@ -58,6 +58,14 @@ describe('recentMonths', () => {
     expect(list[1].month).toBe(4);
     expect(list[2].month).toBe(3);
   });
+
+  it('年をまたいでも正しい年月・ラベルになる（1 月から遡る）', () => {
+    const now = new Date(2027, 0, 10).getTime();
+    const list = recentMonths(3, now);
+    expect(list.map((r) => r.key)).toEqual(['2027-01', '2026-12', '2026-11']);
+    expect(list.map((r) => r.month)).toEqual([1, 12, 11]);
+    expect(list[1].label).toBe('2026年12月');
+  });
 });
 
 describe('aggregateMonth', () => {

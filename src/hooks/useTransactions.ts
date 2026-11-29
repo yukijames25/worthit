@@ -182,12 +182,43 @@ export interface AddInput {
   date?: number;
   /** 圧縮済みの画像 Blob。指定すると挿入後に Supabase Storage にアップロード。 */
   imageBlob?: Blob | null;
+  /** CSV インポートなど、満足度つきで取り込む場合に指定。省略時は未評価。 */
+  satisfaction?: Satisfaction;
+}
+
+export interface UpdateInput {
+  type: TxType;
+  amount: number;
+  category: string;
+  memo: string;
+  date: number;
+}
+
+/**
+ * 編集内容を 1 件に反映する純粋関数。
+ * 収入に切り替えた場合は満足度を未評価に戻す（収入に 👍/👎 はつけない）。
+ */
+export function applyUpdate(t: Transaction, patch: UpdateInput): Transaction {
+  return {
+    ...t,
+    type: patch.type,
+    amount: Math.max(0, Math.round(patch.amount)),
+    category: patch.category.trim() || 'その他',
+    memo: patch.memo.trim(),
+    date: patch.date,
+    satisfaction: patch.type === 'income' ? 'neutral' : t.satisfaction,
+  };
 }
 
 export interface UseTransactionsState {
   transactions: Transaction[];
   totals: { income: number; expense: number; net: number };
-  add: (input: AddInput) => void;
+  /** 追加した記録を返す（直後の「取り消す」に使う）。 */
+  add: (input: AddInput) => Transaction;
+  /** 金額・カテゴリ・メモ・日付・種別を書き換える。 */
+  update: (id: string, patch: UpdateInput) => void;
+  /** 削除した記録を id・満足度ごと元に戻す。 */
+  restore: (tx: Transaction) => void;
   remove: (id: string) => void;
   setSatisfaction: (id: string, value: Satisfaction) => void;
   cycleSatisfaction: (id: string, target: 'good' | 'bad') => void;
@@ -291,7 +322,8 @@ export function useTransactions(): UseTransactionsState {
         category: input.category.trim() || 'その他',
         memo: input.memo.trim(),
         date: input.date ?? Date.now(),
-        satisfaction: 'neutral',
+        satisfaction:
+          input.type === 'expense' ? (input.satisfaction ?? 'neutral') : 'neutral',
         imagePath: null,
       };
       setTransactions((prev) =>
@@ -302,7 +334,7 @@ export function useTransactions(): UseTransactionsState {
       const userIdNow = userIdRef.current;
       const imageBlob = input.imageBlob ?? null;
       if (!cloudReadyRef.current || !supabase || !userIdNow) {
-        return;
+        return next;
       }
 
       // 1) まずトランザクション本体を挿入 (現在の scope に従う)
@@ -337,9 +369,65 @@ export function useTransactions(): UseTransactionsState {
           // 3) Notion sync (fire-and-forget)
           void syncToNotion(next.id);
         });
+      return next;
     },
     [],
   );
+
+  const update = useCallback((id: string, patch: UpdateInput) => {
+    setTransactions((prev) =>
+      prev
+        .map((t) => (t.id === id ? applyUpdate(t, patch) : t))
+        .sort((a, b) => b.date - a.date),
+    );
+    if (cloudReadyRef.current && supabase) {
+      // クラウドへは編集対象の列だけを送る（満足度は収入に変えた時だけ未評価に戻す）
+      const row = applyUpdate(
+        { id, satisfaction: 'neutral', type: 'expense', amount: 0, category: '', memo: '', date: 0 },
+        patch,
+      );
+      void supabase
+        .from('transactions')
+        .update({
+          type: row.type,
+          amount: row.amount,
+          category: row.category,
+          memo: row.memo,
+          date: new Date(row.date).toISOString(),
+          ...(row.type === 'income' ? { satisfaction: 'neutral' } : {}),
+        })
+        .eq('id', id)
+        .then(({ error: e }) => {
+          if (e) setError(e.message);
+        });
+    }
+  }, []);
+
+  const restore = useCallback((tx: Transaction) => {
+    const userIdNow = userIdRef.current;
+    const cloud = cloudReadyRef.current && !!supabase && !!userIdNow;
+    // クラウドでは削除時にレシート画像も消しているので、画像パスは戻さない
+    const restored: Transaction = cloud ? { ...tx, imagePath: null } : tx;
+    setTransactions((prev) =>
+      prev.some((t) => t.id === restored.id)
+        ? prev
+        : [restored, ...prev].sort((a, b) => b.date - a.date),
+    );
+    if (cloud && supabase && userIdNow) {
+      void supabase
+        .from('transactions')
+        .insert(
+          transactionToRow(
+            restored,
+            userIdNow,
+            tx.householdId ?? householdIdRef.current,
+          ),
+        )
+        .then(({ error: e }) => {
+          if (e) setError(e.message);
+        });
+    }
+  }, []);
 
   const remove = useCallback((id: string) => {
     // 既存の image_path をローカル state から拾って Storage 削除
@@ -430,7 +518,7 @@ export function useTransactions(): UseTransactionsState {
         type: 'income',
         amount: 280000,
         category: '給料',
-        memo: '5月分',
+        memo: `${new Date(now).getMonth() + 1}月分`,
         date: now - day * 0.5,
         satisfaction: 'neutral',
       },
@@ -569,6 +657,8 @@ export function useTransactions(): UseTransactionsState {
     transactions,
     totals,
     add,
+    update,
+    restore,
     remove,
     setSatisfaction,
     cycleSatisfaction,

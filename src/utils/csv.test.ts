@@ -18,7 +18,7 @@ describe('transactionsToCsv', () => {
       tx({ amount: 100, date: new Date(2026, 0, 1).getTime() }),
       tx({ amount: 200, date: new Date(2025, 0, 1).getTime() }),
     ]);
-    const lines = csv.replace(/^﻿/, '').split('\r\n');
+    const lines = csv.replace(/^\uFEFF/, '').split('\r\n');
     expect(lines[0]).toBe('date,type,category,amount,memo,satisfaction');
     expect(lines[1]).toContain('2025-01-01');
     expect(lines[2]).toContain('2026-01-01');

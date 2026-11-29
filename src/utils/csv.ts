@@ -36,7 +36,7 @@ export function transactionsToCsv(transactions: Transaction[]): string {
     );
   }
   // Excel 互換のため UTF-8 BOM を先頭に
-  return '﻿' + lines.join('\r\n');
+  return '\uFEFF' + lines.join('\r\n');
 }
 
 /** ブラウザ上で CSV をダウンロードさせる。 */
@@ -63,6 +63,8 @@ export interface ImportRow {
   category: string;
   memo: string;
   date: number;
+  /** 取り込み元に満足度があれば引き継ぐ（worthit 自身のエクスポートなど）。 */
+  satisfaction?: Satisfaction;
 }
 
 export interface ParseResult {
@@ -73,7 +75,7 @@ export interface ParseResult {
 }
 
 /** RFC4180 (簡易) を1行ずつ tokenize。 */
-function parseCsvLines(text: string): string[][] {
+export function parseCsvLines(text: string): string[][] {
   // BOM 除去
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   const out: string[][] = [];
@@ -147,7 +149,11 @@ export function parseCsv(text: string): ParseResult {
     const amount = Number(get('amount'));
     const category = get('category');
     const memo = idx['memo'] !== undefined ? r[idx['memo']]?.trim() ?? '' : '';
-    const sat = get('satisfaction') as Satisfaction;
+    const satRaw = get('satisfaction');
+    const sat: Satisfaction | undefined =
+      type === 'expense' && (satRaw === 'good' || satRaw === 'bad')
+        ? satRaw
+        : undefined;
     if (!dateStr) {
       errors.push(`${i + 1}行目: dateが空`);
       continue;
@@ -167,9 +173,8 @@ export function parseCsv(text: string): ParseResult {
       category,
       memo,
       date,
+      ...(sat ? { satisfaction: sat } : {}),
     });
-    // satisfaction is on Transaction, not on input. Caller can decide later.
-    void sat;
   }
   return { rows, errors, malformed: false };
 }

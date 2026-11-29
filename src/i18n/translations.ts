@@ -244,6 +244,79 @@ export interface Strings {
   income_badge: string;
   thumb_good: string;
   thumb_bad: string;
+
+  // v2: 明細
+  nav_label: string;
+  unrated_nudge: string;
+  unrated_nudge_cta: string;
+  onboard_step1_t: string;
+  onboard_step1_b: string;
+  onboard_step2_t: string;
+  onboard_step2_b: string;
+  onboard_step3_t: string;
+  onboard_step3_b: string;
+  row_edit: string;
+  satisfaction_meter: string;
+  toast_added: string;
+  toast_updated: string;
+  toast_deleted: string;
+  toast_undo: string;
+
+  // v2: 記録シート
+  editTitle: string;
+  update: string;
+  deleteThis: string;
+  confirm_deleteOne: string;
+  quick_title: string;
+  date_today: string;
+  date_yesterday: string;
+  keepOpen: string;
+  saved_inline: string;
+
+  // v2: 月の振り返り
+  recap_title: string;
+  recap_prev: string;
+  recap_next: string;
+  recap_good: string;
+  recap_bad: string;
+  recap_unrated: string;
+  recap_count: string;
+  recap_satisfaction: string;
+  recap_delta_up: string;
+  recap_delta_down: string;
+  recap_delta_same: string;
+  recap_head_empty: string;
+  recap_head_unrated: string;
+  recap_head_great: string;
+  recap_head_mixed: string;
+  recap_head_regretful: string;
+  recap_regretShare: string;
+  recap_best: string;
+  recap_regrets: string;
+  recap_rateCta: string;
+
+  // v2: 具体的なアドバイス
+  advice_keep_title: string;
+  advice_keep_sub: string;
+  advice_cut_title: string;
+  advice_cut_sub: string;
+  advice_cut_main: string;
+  advice_cut_action: string;
+  advice_keep_main: string;
+  advice_keep_action: string;
+  advice_example: string;
+  advice_tentative: string;
+
+  // v2: CSV インポート
+  import_format: string;
+  import_fmt_worthit: string;
+  import_fmt_bank: string;
+  import_fmt_card: string;
+  import_fmt_moneyforward: string;
+  import_fmt_headerless: string;
+  import_skipped: string;
+  import_guessNote: string;
+  import_failed: string;
 }
 
 const ja: Strings = {
@@ -264,7 +337,7 @@ const ja: Strings = {
   nav_result: '診断',
   nav_settings: '設定',
 
-  balance: '残高',
+  balance: '今月の収支',
   income: '収入',
   expense: '支出',
   net: '差引',
@@ -479,6 +552,81 @@ const ja: Strings = {
   income_badge: '収入',
   thumb_good: '買ってよかった',
   thumb_bad: '買わなきゃよかった',
+
+  nav_label: 'メインメニュー',
+  unrated_nudge: '未評価の支出が{n}件あります',
+  unrated_nudge_cta: '👍👎をつける',
+  onboard_step1_t: '使ったら記録',
+  onboard_step1_b: '金額とカテゴリだけ。10秒で終わります。',
+  onboard_step2_t: 'あとで 👍 か 👎',
+  onboard_step2_b: '買ってよかったかどうかを、ワンタップで残します。',
+  onboard_step3_t: '月末に振り返り',
+  onboard_step3_b: '続けたい出費と、後悔しがちな出費が金額でわかります。',
+  row_edit: '{label}を編集',
+  satisfaction_meter: '👍 {good}件・未評価 {neutral}件・👎 {bad}件',
+  toast_added: '記録しました',
+  toast_updated: '更新しました',
+  toast_deleted: '削除しました',
+  toast_undo: '取り消す',
+
+  editTitle: '記録を編集',
+  update: '更新する',
+  deleteThis: 'この記録を削除',
+  confirm_deleteOne: 'この記録を削除しますか？',
+  quick_title: 'いつもの',
+  date_today: '今日',
+  date_yesterday: '昨日',
+  keepOpen: '続けて記録する',
+  saved_inline: '記録しました。続けてどうぞ。',
+
+  recap_title: '{month}の振り返り',
+  recap_prev: '前の月',
+  recap_next: '次の月',
+  recap_good: '買ってよかった',
+  recap_bad: '後悔',
+  recap_unrated: '未評価',
+  recap_count: '{n}件',
+  recap_satisfaction: '満足度 {pct}%',
+  recap_delta_up: '先月より +{n}pt',
+  recap_delta_down: '先月より −{n}pt',
+  recap_delta_same: '先月と同じ',
+  recap_head_empty: 'この月の支出はまだありません。',
+  recap_head_unrated:
+    'まだ評価がありません。👍👎をつけると、ここにこの月の傾向が出ます。',
+  recap_head_great: '使ったお金の多くが満足につながっています。',
+  recap_head_mixed: '満足と後悔が入り混じった月です。後悔の中身を見てみましょう。',
+  recap_head_regretful: '後悔のほうが多い月でした。下の買い物が見直しの候補です。',
+  recap_regretShare: '支出の{pct}%（{amount}）が後悔に回りました。',
+  recap_best: '買ってよかったもの',
+  recap_regrets: '後悔した買い物',
+  recap_rateCta: '未評価の{n}件に 👍👎 をつける',
+
+  advice_keep_title: '続けてよい支出',
+  advice_keep_sub: '👍 が多いカテゴリ（直近90日）',
+  advice_cut_title: '見直したい支出',
+  advice_cut_sub: '👎 が多いカテゴリ（直近90日）',
+  advice_cut_main:
+    '評価した{rated}回のうち{bad}回が 👎。後悔した額は合計{amount}、1回あたり約{per}です。',
+  advice_cut_action:
+    '次の1か月、{category}を1回だけ見送ると約{per}。毎月続ければ1年で約{yearly}が残ります。',
+  advice_keep_main:
+    '評価した{rated}回のうち{good}回が 👍。満足した額は合計{amount}、1回あたり約{per}です。',
+  advice_keep_action:
+    'ここは削らなくて大丈夫です。節約するなら、{category}より先に「見直したい支出」から。',
+  advice_example: 'いちばん大きかったのは「{memo}」。',
+  advice_tentative:
+    'まだ評価が{rated}件なので参考程度に。あと{more}件つけると傾向がはっきりします。',
+
+  import_format: '読み取った形式: {format}（{encoding}）',
+  import_fmt_worthit: 'worthit のエクスポート',
+  import_fmt_bank: '銀行の入出金明細',
+  import_fmt_card: 'クレジットカード明細',
+  import_fmt_moneyforward: 'マネーフォワード ME',
+  import_fmt_headerless: 'カード明細（見出し行なし）',
+  import_skipped: '対象外（振替・合計行など）',
+  import_guessNote:
+    'カテゴリは店名から推測しています。「未分類」になった記録は、取り込んだあとでタップして直せます。',
+  import_failed: 'CSVを読み取れませんでした: {reason}',
 };
 
 const en: Strings = {
@@ -499,7 +647,7 @@ const en: Strings = {
   nav_result: 'Type',
   nav_settings: 'Settings',
 
-  balance: 'Balance',
+  balance: 'This month',
   income: 'Income',
   expense: 'Expense',
   net: 'Net',
@@ -717,6 +865,82 @@ const en: Strings = {
   income_badge: 'income',
   thumb_good: 'I am glad I bought this',
   thumb_bad: 'I wish I had not',
+
+  nav_label: 'Main menu',
+  unrated_nudge: '{n} expenses are not rated yet',
+  unrated_nudge_cta: 'Rate them',
+  onboard_step1_t: 'Log it when you spend',
+  onboard_step1_b: 'Just an amount and a category. Ten seconds.',
+  onboard_step2_t: 'Rate it later: 👍 or 👎',
+  onboard_step2_b: 'One tap to say whether it was worth it.',
+  onboard_step3_t: 'Review at month end',
+  onboard_step3_b: 'See, in yen, what to keep and what you tend to regret.',
+  row_edit: 'Edit {label}',
+  satisfaction_meter: '👍 {good} · unrated {neutral} · 👎 {bad}',
+  toast_added: 'Saved',
+  toast_updated: 'Updated',
+  toast_deleted: 'Deleted',
+  toast_undo: 'Undo',
+
+  editTitle: 'Edit entry',
+  update: 'Update',
+  deleteThis: 'Delete this entry',
+  confirm_deleteOne: 'Delete this entry?',
+  quick_title: 'Your usuals',
+  date_today: 'Today',
+  date_yesterday: 'Yesterday',
+  keepOpen: 'Keep adding',
+  saved_inline: 'Saved. Add the next one.',
+
+  recap_title: '{month} recap',
+  recap_prev: 'Previous month',
+  recap_next: 'Next month',
+  recap_good: 'Worth it',
+  recap_bad: 'Regret',
+  recap_unrated: 'Unrated',
+  recap_count: '{n}',
+  recap_satisfaction: 'Satisfaction {pct}%',
+  recap_delta_up: '+{n} pt vs last month',
+  recap_delta_down: '−{n} pt vs last month',
+  recap_delta_same: 'Same as last month',
+  recap_head_empty: 'No expenses in this month yet.',
+  recap_head_unrated:
+    'Nothing rated yet. Add 👍👎 and this month’s pattern will show up here.',
+  recap_head_great: 'Most of what you spent turned into satisfaction.',
+  recap_head_mixed: 'A mix of good buys and regrets. Take a look at the regrets.',
+  recap_head_regretful:
+    'More regret than satisfaction this month. The purchases below are the ones to rethink.',
+  recap_regretShare: '{pct}% of your spending ({amount}) went to regrets.',
+  recap_best: 'Glad I bought',
+  recap_regrets: 'Regrets',
+  recap_rateCta: 'Rate the {n} unrated expenses',
+
+  advice_keep_title: 'Keep doing this',
+  advice_keep_sub: 'Categories with mostly 👍 (last 90 days)',
+  advice_cut_title: 'Worth rethinking',
+  advice_cut_sub: 'Categories with mostly 👎 (last 90 days)',
+  advice_cut_main:
+    '{bad} of {rated} rated purchases were 👎. That is {amount} in regrets, about {per} each.',
+  advice_cut_action:
+    'Skip {category} once next month and you keep about {per}. Do that every month and it is about {yearly} a year.',
+  advice_keep_main:
+    '{good} of {rated} rated purchases were 👍. That is {amount} well spent, about {per} each.',
+  advice_keep_action:
+    'No need to cut here. If you want to save, start with “Worth rethinking” before {category}.',
+  advice_example: 'The biggest one was “{memo}”.',
+  advice_tentative:
+    'Only {rated} rated so far, so treat this as a hint. {more} more and the pattern gets clearer.',
+
+  import_format: 'Detected format: {format} ({encoding})',
+  import_fmt_worthit: 'worthit export',
+  import_fmt_bank: 'Bank statement',
+  import_fmt_card: 'Credit card statement',
+  import_fmt_moneyforward: 'Money Forward ME',
+  import_fmt_headerless: 'Card statement (no header row)',
+  import_skipped: 'Skipped (transfers, totals, etc.)',
+  import_guessNote:
+    'Categories are guessed from the shop name. Tap an “未分類” entry after importing to fix it.',
+  import_failed: 'Could not read the CSV: {reason}',
 };
 
 export const TRANSLATIONS: Record<Locale, Strings> = { ja, en };

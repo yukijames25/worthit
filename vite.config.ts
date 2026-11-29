@@ -26,8 +26,32 @@ export default defineConfig({
         // /api・/auth は外部処理、/lp は独立した静的LP（SWのSPAフォールバックで横取りさせない）
         navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/lp/],
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // 使う人が限られる重いライブラリ（HEIC 変換・PDF 生成）と、アプリ本体では
+        // 使わない LP・OGP 画像は、初回訪問時のプリキャッシュから外す。
+        // 必要になった時点で取得し、下の runtimeCaching でキャッシュする。
+        globIgnores: [
+          '**/heic2any-*.js',
+          '**/jspdf*.js',
+          '**/html2canvas*.js',
+          '**/purify*.js',
+          '**/index.es-*.js',
+          'lp/**',
+          'og-image.png',
+        ],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            // 遅延ロードされる JS チャンク（ファイル名にハッシュが入るので CacheFirst で安全）
+            urlPattern: /\/assets\/.*\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lazy-chunks',
+              expiration: {
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
+          },
           {
             // Supabase REST/Auth は常にネットワーク優先（オフライン時のみフォールバック）
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/,

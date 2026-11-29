@@ -51,6 +51,25 @@
     outline: none;
   }
 
+  /* キーボード操作のときだけフォーカスリングを出す（タップでは出ない）。 */
+  button:focus-visible,
+  [role='button']:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid theme('colors.brand.500');
+    outline-offset: 2px;
+  }
+  .dark button:focus-visible,
+  .dark [role='button']:focus-visible,
+  .dark a:focus-visible,
+  .dark input:focus-visible,
+  .dark select:focus-visible,
+  .dark textarea:focus-visible {
+    outline-color: theme('colors.brand.300');
+  }
+
   input[type='number']::-webkit-outer-spin-button,
   input[type='number']::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -92,6 +111,18 @@
   }
   .dark .statement-row + .statement-row {
     border-top-color: theme('colors.night.700');
+  }
+}
+
+/* OS で「視差効果を減らす」を選んでいる人には、動きをほぼ止める。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

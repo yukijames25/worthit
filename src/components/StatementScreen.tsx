@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   ImageIcon,
-  Plus,
   Search,
   Target,
   ThumbsDown,
   ThumbsUp,
-  Trash2,
   Wallet,
 } from 'lucide-react';
 import type { Satisfaction, Transaction } from '../types';
@@ -22,50 +21,55 @@ import {
   aggregateMonth,
   daysElapsedIn,
   daysInMonth,
+  isWithin,
   monthRangeOf,
 } from '../utils/period';
 
 interface Props {
   transactions: Transaction[];
-  income: number;
-  expense: number;
-  net: number;
   budget: number | null;
   loadError: string | null;
   onCycleSatisfaction: (id: string, target: 'good' | 'bad') => void;
-  onRemove: (id: string) => void;
+  onEdit: (t: Transaction) => void;
   onAdd: () => void;
   onSeed: () => void;
   onOpenSettings: () => void;
   onOpenImage: (path: string) => void;
+  /** 最初に選んでおくフィルタ（振り返りの「未評価をまとめて評価」から来たとき）。 */
+  initialFilter?: Filter;
 }
+
+type Filter = 'all' | 'income' | 'expense' | 'unrated';
 
 export function StatementScreen({
   transactions,
-  income,
-  expense,
-  net,
   budget,
   loadError,
   onCycleSatisfaction,
-  onRemove,
+  onEdit,
   onAdd,
   onSeed,
   onOpenSettings,
   onOpenImage,
+  initialFilter = 'all',
 }: Props) {
-  const [filter, setFilter] = useState<'all' | 'income' | 'expense' | 'unrated'>(
-    'all',
-  );
+  const [filter, setFilter] = useState<Filter>(initialFilter);
+  const [now] = useState(() => Date.now());
   const [query, setQuery] = useState('');
   const { t, f } = useTranslation();
 
-  const tally = useMemo(() => satisfactionTally(transactions), [transactions]);
+  const unratedCount = useMemo(
+    () => satisfactionTally(transactions).neutral,
+    [transactions],
+  );
 
   const thisMonth = useMemo(() => {
-    const range = monthRangeOf(Date.now());
+    const range = monthRangeOf(now);
     const agg = aggregateMonth(transactions, range);
-    const elapsed = daysElapsedIn(range);
+    const tally = satisfactionTally(
+      transactions.filter((tx) => isWithin(range, tx.date)),
+    );
+    const elapsed = daysElapsedIn(range, now);
     const total = daysInMonth(range);
     // 1 日あたりの支出ペースから月末予想を線形外挿
     const projected =
@@ -74,11 +78,12 @@ export function StatementScreen({
       range,
       expense: agg.expense,
       income: agg.income,
+      tally,
       elapsed,
       total,
       projected,
     };
-  }, [transactions]);
+  }, [transactions, now]);
 
   const filtered = useMemo(() => {
     return transactions.filter((t) => {
@@ -100,6 +105,15 @@ export function StatementScreen({
   }, [transactions, filter, query]);
 
   const groups = useMemo(() => groupByDate(filtered), [filtered]);
+
+  // 記録が 1 件もないうちは、数字が ¥0 のカードや検索欄を見せず、始め方だけを出す
+  if (transactions.length === 0 && !loadError) {
+    return (
+      <div className="px-5 pb-32 animate-fade-up">
+        <EmptyState onSeed={onSeed} onAdd={onAdd} />
+      </div>
+    );
+  }
 
   return (
     <div className="px-5 pb-32 animate-fade-up">
@@ -133,26 +147,32 @@ export function StatementScreen({
           <div className="flex items-center gap-1.5 text-[0.6875rem] uppercase tracking-wider text-white/60 font-semibold">
             <Wallet size={13} />
             {t.balance}
+            <span className="normal-case tracking-normal text-white/50">
+              {thisMonth.range.label}
+            </span>
           </div>
           <div className="mt-1 text-[2.25rem] font-bold leading-none tracking-tight tabular-nums">
-            {formatYen(net)}
+            {formatYen(thisMonth.income - thisMonth.expense)}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 text-[0.75rem]">
             <SummaryStat
               label={t.income}
-              value={formatYen(income)}
+              value={formatYen(thisMonth.income)}
               tone="up"
             />
             <SummaryStat
               label={t.expense}
-              value={formatYen(expense)}
+              value={formatYen(thisMonth.expense)}
               tone="down"
             />
           </div>
-          {tally.total > 0 && (
+          {thisMonth.tally.total > 0 && (
             <div className="mt-3 flex items-center gap-1.5 text-[0.6875rem] text-white/70">
               <span>{t.satisfaction}</span>
-              <SatisfactionMeter tally={tally} />
+              <SatisfactionMeter
+                tally={thisMonth.tally}
+                label={f(t.satisfaction_meter, thisMonth.tally)}
+              />
             </div>
           )}
         </div>
@@ -170,6 +190,28 @@ export function StatementScreen({
         t={t}
         f={f}
       />
+
+      {/* 未評価の支出があれば知らせる（評価し忘れに気づけるように） */}
+      {unratedCount > 0 && filter !== 'unrated' && (
+        <button
+          type="button"
+          data-unrated-nudge
+          onClick={() => setFilter('unrated')}
+          className={[
+            'tap-shrink mt-3 w-full min-h-11 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 text-left border',
+            'bg-brand-50 border-brand-100 text-ink-800',
+            'dark:bg-brand-500/10 dark:border-brand-500/30 dark:text-night-100',
+          ].join(' ')}
+        >
+          <span className="text-[0.8125rem] font-semibold">
+            {f(t.unrated_nudge, { n: unratedCount })}
+          </span>
+          <span className="shrink-0 inline-flex items-center gap-0.5 text-[0.75rem] font-bold text-brand-600 dark:text-brand-300">
+            {t.unrated_nudge_cta}
+            <ChevronRight size={14} />
+          </span>
+        </button>
+      )}
 
       {/* 検索 & フィルタ */}
       <div className="mt-4 space-y-2.5">
@@ -206,7 +248,7 @@ export function StatementScreen({
                 type="button"
                 onClick={() => setFilter(f.id)}
                 className={[
-                  'tap-shrink shrink-0 rounded-full px-3.5 py-1.5 text-[0.75rem] font-semibold transition',
+                  'tap-shrink shrink-0 min-h-11 rounded-full px-4 text-[0.8125rem] font-semibold transition',
                   active
                     ? 'bg-gradient-to-br from-brand-500 to-brand-400 text-white shadow-ios'
                     : 'bg-white text-ink-700 border border-ink-100 dark:bg-night-800 dark:text-night-200 dark:border-night-700',
@@ -249,7 +291,7 @@ export function StatementScreen({
                     key={t.id}
                     transaction={t}
                     onCycleSatisfaction={onCycleSatisfaction}
-                    onRemove={onRemove}
+                    onEdit={onEdit}
                     onOpenImage={onOpenImage}
                   />
                 ))}
@@ -258,20 +300,6 @@ export function StatementScreen({
           ))
         )}
       </section>
-
-      {/* FAB - 追加 */}
-      <button
-        type="button"
-        onClick={onAdd}
-        aria-label={t.addTitle}
-        className={[
-          'tap-shrink fixed z-20 bottom-[6.5rem] right-5 rounded-full size-14 flex items-center justify-center',
-          'bg-gradient-to-br from-brand-500 to-brand-400 text-white shadow-ios-lg',
-          'hover:from-brand-400 hover:to-brand-500',
-        ].join(' ')}
-      >
-        <Plus size={26} strokeWidth={2.6} />
-      </button>
     </div>
   );
 }
@@ -425,8 +453,10 @@ function SummaryStat({
 
 function SatisfactionMeter({
   tally,
+  label,
 }: {
   tally: { good: number; bad: number; neutral: number; total: number };
+  label: string;
 }) {
   const { good, bad, neutral, total } = tally;
   if (total === 0) return null;
@@ -434,7 +464,7 @@ function SatisfactionMeter({
   const badPct = (bad / total) * 100;
   const neuPct = (neutral / total) * 100;
   return (
-    <div className="flex-1 flex items-center gap-2">
+    <div className="flex-1 flex items-center gap-2" role="img" aria-label={label}>
       <div className="flex-1 h-1.5 rounded-full overflow-hidden bg-white/10 flex">
         <div style={{ width: `${goodPct}%` }} className="bg-emerald-400" />
         <div style={{ width: `${neuPct}%` }} className="bg-white/30" />
@@ -450,66 +480,71 @@ function SatisfactionMeter({
 function TransactionRow({
   transaction,
   onCycleSatisfaction,
-  onRemove,
+  onEdit,
   onOpenImage,
 }: {
   transaction: Transaction;
   onCycleSatisfaction: (id: string, target: 'good' | 'bad') => void;
-  onRemove: (id: string) => void;
+  onEdit: (t: Transaction) => void;
   onOpenImage: (path: string) => void;
 }) {
   const { getMeta } = useCategories();
-  const { t } = useTranslation();
+  const { t, f } = useTranslation();
   const meta = getMeta(transaction.category);
   const isIncome = transaction.type === 'income';
   const thumbUrl = useReceiptThumbnail(transaction.imagePath ?? null);
+  const title = transaction.memo || meta.label;
 
   return (
-    <li className="statement-row group relative">
-      <div className="flex items-center gap-3 px-4 py-3.5">
-        <div
-          className={[
-            'size-10 rounded-xl flex items-center justify-center text-base shrink-0 bg-gradient-to-br',
-            meta.gradient,
-          ].join(' ')}
-          aria-hidden
+    <li className="statement-row relative">
+      <div className="flex items-center gap-2 pl-4 pr-2.5 py-2">
+        {/* 行の左側をタップすると編集シートが開く（削除もそこから） */}
+        <button
+          type="button"
+          data-row-edit
+          onClick={() => onEdit(transaction)}
+          aria-label={f(t.row_edit, { label: title })}
+          className="tap-shrink flex-1 min-w-0 min-h-11 flex items-center gap-3 text-left rounded-xl"
         >
-          {meta.emoji}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <div className="text-[0.9375rem] font-semibold text-ink-900 dark:text-night-100 truncate">
-              {transaction.memo || meta.label}
-            </div>
-            {isIncome && (
-              <span className="shrink-0 text-[0.625rem] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-500/15 dark:text-emerald-300 rounded-full px-1.5 py-0.5">
-                {t.income_badge}
+          <span
+            className={[
+              'size-10 rounded-xl flex items-center justify-center text-base shrink-0 bg-gradient-to-br',
+              meta.gradient,
+            ].join(' ')}
+            aria-hidden
+          >
+            {meta.emoji}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-1.5">
+              <span className="text-[0.9375rem] font-semibold text-ink-900 dark:text-night-100 truncate">
+                {title}
               </span>
-            )}
-          </div>
-          <div className="text-[0.6875rem] text-ink-400 dark:text-night-400 truncate flex items-center gap-1">
-            {meta.label}
-            {transaction.imagePath && (
-              <ImageIcon size={10} className="shrink-0 text-brand-400" />
-            )}
-          </div>
-        </div>
+              {isIncome && (
+                <span className="shrink-0 text-[0.625rem] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-500/15 dark:text-emerald-300 rounded-full px-1.5 py-0.5">
+                  {t.income_badge}
+                </span>
+              )}
+            </span>
+            <span className="text-[0.6875rem] text-ink-500 dark:text-night-300 truncate flex items-center gap-1">
+              {meta.label}
+              {transaction.imagePath && (
+                <ImageIcon size={10} className="shrink-0 text-brand-400" />
+              )}
+            </span>
+          </span>
+        </button>
         {transaction.imagePath && (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
+            onClick={() => {
               if (transaction.imagePath) onOpenImage(transaction.imagePath);
             }}
             aria-label="レシート画像を見る"
-            className="tap-shrink size-10 rounded-xl overflow-hidden shrink-0 bg-ink-100 dark:bg-night-700 flex items-center justify-center"
+            className="tap-shrink size-11 rounded-xl overflow-hidden shrink-0 bg-ink-100 dark:bg-night-700 flex items-center justify-center"
           >
             {thumbUrl ? (
-              <img
-                src={thumbUrl}
-                alt=""
-                className="w-full h-full object-cover"
-              />
+              <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
             ) : (
               <ImageIcon size={14} className="text-ink-400 dark:text-night-400" />
             )}
@@ -518,17 +553,17 @@ function TransactionRow({
         <div className="text-right shrink-0">
           <div
             className={[
-              'text-[0.9375rem] font-bold tabular-nums',
+              'pr-1.5 text-[0.9375rem] font-bold tabular-nums',
               isIncome
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-ink-900 dark:text-night-100',
+                ? 'text-emerald-600 dark:text-emerald-400 py-2.5'
+                : 'text-ink-900 dark:text-night-100 pt-1',
             ].join(' ')}
           >
             {isIncome ? '+' : '−'}
             {formatYen(transaction.amount)}
           </div>
           {!isIncome && (
-            <div className="mt-1.5 flex items-center justify-end gap-1">
+            <div className="flex items-center justify-end">
               <SatisfactionButton
                 value={transaction.satisfaction}
                 target="good"
@@ -542,19 +577,6 @@ function TransactionRow({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => onRemove(transaction.id)}
-          aria-label={t.delete}
-          className={[
-            'opacity-0 group-hover:opacity-100 focus:opacity-100 tap-shrink',
-            'ml-1 size-8 rounded-xl flex items-center justify-center shrink-0',
-            'text-ink-400 hover:text-rose-500 hover:bg-rose-50',
-            'dark:text-night-400 dark:hover:text-rose-400 dark:hover:bg-rose-500/10',
-          ].join(' ')}
-        >
-          <Trash2 size={14} />
-        </button>
       </div>
     </li>
   );
@@ -573,24 +595,29 @@ function SatisfactionButton({
   const active = value === target;
   const isGood = target === 'good';
   const Icon = isGood ? ThumbsUp : ThumbsDown;
+  // 見た目は 34px の丸、タップ領域は 44px 四方を確保する
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
       aria-label={isGood ? t.thumb_good : t.thumb_bad}
-      className={[
-        'tap-shrink size-7 rounded-full flex items-center justify-center transition',
-        active
-          ? isGood
-            ? 'bg-emerald-500 text-white shadow-ios'
-            : 'bg-rose-500 text-white shadow-ios'
-          : isGood
-            ? 'bg-emerald-50 text-emerald-500 dark:bg-emerald-500/10 dark:text-emerald-300'
-            : 'bg-rose-50 text-rose-500 dark:bg-rose-500/10 dark:text-rose-300',
-      ].join(' ')}
+      className="tap-shrink size-11 flex items-center justify-center rounded-full"
     >
-      <Icon size={13} strokeWidth={2.4} />
+      <span
+        className={[
+          'size-[2.125rem] rounded-full flex items-center justify-center transition',
+          active
+            ? isGood
+              ? 'bg-emerald-500 text-white shadow-ios'
+              : 'bg-rose-500 text-white shadow-ios'
+            : isGood
+              ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300'
+              : 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300',
+        ].join(' ')}
+      >
+        <Icon size={15} strokeWidth={2.4} />
+      </span>
     </button>
   );
 }
@@ -603,29 +630,63 @@ function EmptyState({
   onAdd: () => void;
 }) {
   const { t } = useTranslation();
+  const steps = [
+    { emoji: '✏️', title: t.onboard_step1_t, body: t.onboard_step1_b },
+    { emoji: '👍', title: t.onboard_step2_t, body: t.onboard_step2_b },
+    { emoji: '📅', title: t.onboard_step3_t, body: t.onboard_step3_b },
+  ];
   return (
-    <div className="mt-8 text-center animate-fade-up">
-      <div className="mx-auto size-20 rounded-3xl bg-gradient-to-br from-brand-100 to-brand-200 dark:from-brand-500/20 dark:to-brand-400/20 flex items-center justify-center text-4xl shadow-ios animate-float">
-        🪙
+    <div className="mt-4 animate-fade-up">
+      <div className="text-center">
+        <div className="mx-auto size-16 rounded-3xl bg-gradient-to-br from-brand-100 to-brand-200 dark:from-brand-500/20 dark:to-brand-400/20 flex items-center justify-center text-3xl shadow-ios animate-float">
+          🪙
+        </div>
+        <h2 className="mt-3 text-[1.125rem] font-bold text-ink-900 dark:text-night-100">
+          {t.empty_title}
+        </h2>
       </div>
-      <h2 className="mt-4 text-[1.125rem] font-bold text-ink-900 dark:text-night-100">
-        {t.empty_title}
-      </h2>
-      <p className="mt-1 text-[0.8125rem] text-ink-500 dark:text-night-300 px-6 leading-relaxed">
-        {t.empty_body}
-      </p>
-      <div className="mt-5 flex flex-col gap-2 px-5">
+      <ol className="mt-4 space-y-2">
+        {steps.map((s, i) => (
+          <li
+            key={s.title}
+            className={[
+              'flex items-start gap-3 rounded-2xl px-4 py-3 border',
+              'bg-white/80 border-white shadow-ios',
+              'dark:bg-night-800/80 dark:border-night-700 dark:shadow-ios-dark',
+            ].join(' ')}
+          >
+            <span
+              className="size-9 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-500/15 flex items-center justify-center text-lg"
+              aria-hidden
+            >
+              {s.emoji}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[0.875rem] font-bold text-ink-900 dark:text-night-100">
+                <span className="text-brand-500 dark:text-brand-300 tabular-nums mr-1">
+                  {i + 1}.
+                </span>
+                {s.title}
+              </span>
+              <span className="block text-[0.75rem] text-ink-600 dark:text-night-300 leading-relaxed">
+                {s.body}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 flex flex-col gap-1">
         <button
           type="button"
           onClick={onAdd}
-          className="tap-shrink rounded-2xl py-3 bg-gradient-to-br from-brand-500 to-brand-400 text-white font-semibold shadow-ios-lg"
+          className="tap-shrink rounded-2xl py-3.5 bg-gradient-to-br from-brand-500 to-brand-400 text-white font-semibold shadow-ios-lg"
         >
           {t.empty_addBtn}
         </button>
         <button
           type="button"
           onClick={onSeed}
-          className="tap-shrink text-[0.75rem] text-ink-500 dark:text-night-300 underline-offset-2 hover:underline"
+          className="tap-shrink min-h-11 text-[0.8125rem] text-ink-600 dark:text-night-300 underline underline-offset-2"
         >
           {t.empty_seedBtn}
         </button>

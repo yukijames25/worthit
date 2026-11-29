@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -13,17 +13,29 @@ import {
 import {
   ArrowRight,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Lightbulb,
   ShieldAlert,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
-import type { PersonalityResult, Recommendation, Transaction } from '../types';
+import type { PersonalityResult, Transaction } from '../types';
 import type { RecurringRule } from '../hooks/useRecurring';
 import { expenseSumsByCategory } from '../utils/scoring';
-import { buildRecommendations, reasonForRecommendation } from '../utils/advice';
+import {
+  buildActionableAdvice,
+  describeAdvice,
+  type ActionableAdvice,
+} from '../utils/advice';
+import { buildMonthlyRecap, recapHeadline } from '../utils/recap';
 import { formatYen, formatYenCompact } from '../utils/format';
-import { aggregateMonth, recentMonths } from '../utils/period';
+import {
+  aggregateMonth,
+  monthRangeFromDate,
+  recentMonths,
+} from '../utils/period';
+import { useTranslation } from '../i18n/useTranslation';
 import { useCategories } from '../context/CategoriesContext';
 import { SubscriptionAuditCard } from './SubscriptionAuditCard';
 
@@ -33,6 +45,8 @@ interface Props {
   income: number;
   result: PersonalityResult | null;
   onOpenResult: () => void;
+  /** 明細を「未評価」で絞り込んだ状態で開く。 */
+  onRateUnrated: () => void;
   isPro: boolean;
   onUpgrade: (feature?: string) => void;
   recurringRules: RecurringRule[];
@@ -45,12 +59,14 @@ export function AdviceScreen({
   income,
   result,
   onOpenResult,
+  onRateUnrated,
   isPro,
   onUpgrade,
   recurringRules,
   onJumpToRecurring,
 }: Props) {
   const { getMeta } = useCategories();
+  const [now] = useState(() => Date.now());
 
   const sums = useMemo(
     () => expenseSumsByCategory(transactions),
@@ -73,19 +89,17 @@ export function AdviceScreen({
       .sort((a, b) => b.value - a.value);
   }, [sums, expense, getMeta]);
 
-  const { recommended, warnings } = useMemo(
-    () => buildRecommendations(transactions, 3),
-    [transactions],
+  const advice = useMemo(
+    () => buildActionableAdvice(transactions, now),
+    [transactions, now],
   );
 
   const monthCount = isPro ? 12 : 6;
   const monthlyAggs = useMemo(() => {
-    return recentMonths(monthCount)
+    return recentMonths(monthCount, now)
       .map((range) => aggregateMonth(transactions, range))
       .reverse(); // 古い順
-  }, [transactions, monthCount]);
-
-  const currentMonth = monthlyAggs[monthlyAggs.length - 1];
+  }, [transactions, monthCount, now]);
 
   if (transactions.length === 0) {
     return (
@@ -97,8 +111,18 @@ export function AdviceScreen({
 
   return (
     <div className="px-5 pb-32 space-y-5 animate-fade-up">
-      {/* 今月の振り返り */}
-      <MonthlyReviewCard agg={currentMonth} />
+      {/* 月の 👍/👎 振り返り */}
+      <MonthlyRecapCard
+        transactions={transactions}
+        now={now}
+        onRateUnrated={onRateUnrated}
+      />
+
+      {/* 見直したい支出（回数・金額・次の一手つき） */}
+      <AdviceCard tone="cut" items={advice.cut} />
+
+      {/* 続けてよい支出 */}
+      <AdviceCard tone="keep" items={advice.keep} />
 
       {/* 月別チャート */}
       <MonthlyChartCard
@@ -114,22 +138,6 @@ export function AdviceScreen({
         isPro={isPro}
         onUpgrade={onUpgrade}
         onJumpToRecurring={onJumpToRecurring}
-      />
-
-      {/* おすすめカード */}
-      <RecommendationCard
-        title="あなたを幸せにするお金の使い方"
-        subtitle="満足度の高いカテゴリ"
-        tone="good"
-        items={recommended}
-      />
-
-      {/* 警告カード */}
-      <RecommendationCard
-        title="注意すべき無駄遣い"
-        subtitle="後悔の声が多いカテゴリ"
-        tone="bad"
-        items={warnings}
       />
 
       {/* 円グラフ */}
@@ -237,52 +245,48 @@ export function AdviceScreen({
   );
 }
 
-function RecommendationCard({
-  title,
-  subtitle,
+function AdviceCard({
   tone,
   items,
 }: {
-  title: string;
-  subtitle: string;
-  tone: 'good' | 'bad';
-  items: Recommendation[];
+  tone: 'keep' | 'cut';
+  items: ActionableAdvice[];
 }) {
-  const Icon = tone === 'good' ? Lightbulb : ShieldAlert;
+  const { t } = useTranslation();
+  const Icon = tone === 'keep' ? Lightbulb : ShieldAlert;
   const headerClass =
-    tone === 'good'
+    tone === 'keep'
       ? 'from-emerald-500 to-teal-400'
       : 'from-rose-500 to-orange-400';
   return (
     <Card>
-      <div className="flex items-center gap-2 mb-3">
+      <div className="flex items-center gap-2 mb-3" data-advice={tone}>
         <div
           className={[
             'size-7 rounded-xl flex items-center justify-center text-white shadow-ios bg-gradient-to-br',
             headerClass,
           ].join(' ')}
+          aria-hidden
         >
           <Icon size={14} strokeWidth={2.4} />
         </div>
         <div>
           <h2 className="text-[0.875rem] font-bold text-ink-900 dark:text-night-100 leading-tight">
-            {title}
+            {tone === 'keep' ? t.advice_keep_title : t.advice_cut_title}
           </h2>
-          <div className="text-[0.6875rem] text-ink-400 dark:text-night-400">
-            {subtitle}
+          <div className="text-[0.6875rem] text-ink-500 dark:text-night-300">
+            {tone === 'keep' ? t.advice_keep_sub : t.advice_cut_sub}
           </div>
         </div>
       </div>
       {items.length === 0 ? (
-        <div className="rounded-2xl bg-ink-50 dark:bg-night-700/50 p-3.5 text-[0.75rem] text-ink-500 dark:text-night-300 leading-relaxed">
-          {tone === 'good'
-            ? '👍 評価がまだ少ないか、特に目立つカテゴリがありません。記録に「買ってよかった」をつけると、ここに推奨が表示されます。'
-            : '👎 評価された支出のうち、後悔がついたカテゴリはまだありません。'}
+        <div className="rounded-2xl bg-ink-50 dark:bg-night-700/50 p-3.5 text-[0.75rem] text-ink-600 dark:text-night-300 leading-relaxed">
+          {tone === 'keep' ? t.rec_emptyGood : t.rec_emptyBad}
         </div>
       ) : (
         <ul className="space-y-2">
-          {items.map((rec) => (
-            <RecommendationRow key={rec.category} rec={rec} tone={tone} />
+          {items.map((item) => (
+            <AdviceRow key={item.category} item={item} />
           ))}
         </ul>
       )}
@@ -290,112 +294,292 @@ function RecommendationCard({
   );
 }
 
-function RecommendationRow({
-  rec,
-  tone,
-}: {
-  rec: Recommendation;
-  tone: 'good' | 'bad';
-}) {
+function AdviceRow({ item }: { item: ActionableAdvice }) {
   const { getMeta } = useCategories();
-  const meta = getMeta(rec.category);
-  const accent =
-    tone === 'good'
-      ? 'text-emerald-600 dark:text-emerald-300'
-      : 'text-rose-600 dark:text-rose-300';
+  const { t } = useTranslation();
+  const meta = getMeta(item.category);
+  const text = describeAdvice(item, t, formatYen);
+  const isCut = item.tone === 'cut';
   return (
-    <li className="flex items-start gap-3 rounded-2xl p-3 bg-ink-50 dark:bg-night-700/50">
-      <div
+    <li className="rounded-2xl p-3 bg-ink-50 dark:bg-night-700/50">
+      <div className="flex items-center gap-2.5">
+        <div
+          className={[
+            'size-9 rounded-xl flex items-center justify-center text-base shrink-0 bg-gradient-to-br',
+            meta.gradient,
+          ].join(' ')}
+          aria-hidden
+        >
+          {meta.emoji}
+        </div>
+        <div className="flex-1 min-w-0 text-[0.875rem] font-semibold text-ink-900 dark:text-night-100 truncate">
+          {item.category}
+        </div>
+        <span
+          className={[
+            'shrink-0 text-[0.8125rem] font-bold tabular-nums',
+            isCut
+              ? 'text-rose-600 dark:text-rose-300'
+              : 'text-emerald-600 dark:text-emerald-300',
+          ].join(' ')}
+        >
+          {isCut ? '👎 ' : '👍 '}
+          {formatYen(isCut ? item.badAmount : item.goodAmount)}
+        </span>
+      </div>
+      <p className="mt-2 text-[0.75rem] text-ink-700 dark:text-night-200 leading-relaxed">
+        {text.main}
+        {text.example ? ` ${text.example}` : ''}
+      </p>
+      <p
         className={[
-          'size-10 rounded-xl flex items-center justify-center text-base shrink-0 bg-gradient-to-br',
-          meta.gradient,
+          'mt-2 rounded-xl px-3 py-2 text-[0.75rem] font-semibold leading-relaxed',
+          isCut
+            ? 'bg-rose-50 text-rose-800 dark:bg-rose-500/10 dark:text-rose-100'
+            : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-100',
         ].join(' ')}
       >
-        {meta.emoji}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <div className="text-[0.875rem] font-semibold text-ink-900 dark:text-night-100 truncate">
-            {rec.category}
-          </div>
-          <span
-            className={[
-              'text-[0.6875rem] font-bold tabular-nums shrink-0',
-              accent,
-            ].join(' ')}
-          >
-            {tone === 'good' ? '+' : '−'}
-            {Math.abs(Math.round(rec.score * 100))}
-          </span>
-        </div>
-        <p className="text-[0.6875rem] text-ink-500 dark:text-night-300 leading-relaxed mt-0.5">
-          {reasonForRecommendation(rec, tone)}
+        → {text.action}
+      </p>
+      {text.note && (
+        <p className="mt-1.5 text-[0.6875rem] text-ink-500 dark:text-night-300 leading-relaxed">
+          ※ {text.note}
         </p>
-        <div className="text-[0.625rem] text-ink-400 dark:text-night-400 mt-1 tabular-nums">
-          記録合計 {formatYen(rec.amount)}
-        </div>
-      </div>
+      )}
     </li>
   );
 }
 
-function MonthlyReviewCard({
-  agg,
+function MonthlyRecapCard({
+  transactions,
+  now,
+  onRateUnrated,
 }: {
-  agg: ReturnType<typeof aggregateMonth> | undefined;
+  transactions: Transaction[];
+  now: number;
+  onRateUnrated: () => void;
 }) {
-  if (!agg) return null;
-  const evaluated = agg.good + agg.bad;
-  const fulfilled = evaluated > 0 ? agg.good / evaluated : 0;
-  const fulfilledPct = Math.round(fulfilled * 100);
-  const topGood = agg.topCategories[0]?.category;
+  const { t, f } = useTranslation();
+  const { getMeta } = useCategories();
+  // 0 = 今月、1 = 先月 …
+  const [offset, setOffset] = useState(0);
+  const range = useMemo(() => {
+    const d = new Date(now);
+    return monthRangeFromDate(d.getFullYear(), d.getMonth() - offset);
+  }, [now, offset]);
+  const recap = useMemo(
+    () => buildMonthlyRecap(transactions, range),
+    [transactions, range],
+  );
+  const head = recapHeadline(recap);
+  const headText = {
+    empty: t.recap_head_empty,
+    unrated: t.recap_head_unrated,
+    great: t.recap_head_great,
+    mixed: t.recap_head_mixed,
+    regretful: t.recap_head_regretful,
+  }[head];
+
+  const total = recap.goodAmount + recap.badAmount + recap.unratedAmount;
+  const pct = (n: number) => (total > 0 ? (n / total) * 100 : 0);
+  const delta = recap.deltaPct;
+  const navBtn =
+    'tap-shrink size-11 rounded-full flex items-center justify-center text-ink-600 dark:text-night-200 disabled:opacity-30';
+
   return (
     <Card>
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-[0.875rem] font-bold text-ink-900 dark:text-night-100 flex items-center gap-1.5">
-          <Calendar size={14} />
-          {agg.range.label} の振り返り
-        </h2>
-        {evaluated > 0 && (
-          <span
-            className={[
-              'text-[0.6875rem] font-bold tabular-nums',
-              fulfilled >= 0.6
-                ? 'text-emerald-600 dark:text-emerald-300'
-                : fulfilled < 0.4
-                  ? 'text-rose-600 dark:text-rose-300'
-                  : 'text-ink-500 dark:text-night-300',
-            ].join(' ')}
+      <div data-recap>
+        <div className="flex items-center justify-between -mt-2 -mx-2">
+          <button
+            type="button"
+            className={navBtn}
+            aria-label={t.recap_prev}
+            data-recap-prev
+            disabled={offset >= 11}
+            onClick={() => setOffset((n) => Math.min(11, n + 1))}
           >
-            満足度 {fulfilledPct}%
-          </span>
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-3 text-[0.75rem]">
-        <SummaryBlock label="収入" value={formatYen(agg.income)} tone="good" />
-        <SummaryBlock label="支出" value={formatYen(agg.expense)} tone="bad" />
-      </div>
-      {agg.expense > 0 && (
-        <div className="mt-3 rounded-2xl bg-ink-50 dark:bg-night-700/50 p-3 text-[0.75rem] leading-relaxed text-ink-600 dark:text-night-200">
-          {topGood ? (
-            <>
-              この月のいちばんの支出は
-              <strong className="text-ink-900 dark:text-night-100"> {topGood} </strong>
-              。
-            </>
-          ) : (
-            'まだ支出記録がありません。'
-          )}
-          {evaluated === 0
-            ? ' 👍👎をつけると、来月の提案がより的確になります。'
-            : fulfilled >= 0.7
-              ? ' 満たされる使い方ができてます！'
-              : fulfilled < 0.4
-                ? ' 後悔の比重が高め。買う前にひと呼吸を。'
-                : ' 評価を増やして傾向を掴みましょう。'}
+            <ChevronLeft size={18} />
+          </button>
+          <h2 className="text-[0.9375rem] font-bold text-ink-900 dark:text-night-100 flex items-center gap-1.5">
+            <Calendar size={14} aria-hidden />
+            {f(t.recap_title, { month: range.label })}
+          </h2>
+          <button
+            type="button"
+            className={navBtn}
+            aria-label={t.recap_next}
+            disabled={offset === 0}
+            onClick={() => setOffset((n) => Math.max(0, n - 1))}
+          >
+            <ChevronRight size={18} />
+          </button>
         </div>
-      )}
+
+        {recap.satisfactionPct !== null && (
+          <div className="mt-1 flex items-baseline justify-center gap-2">
+            <span
+              className={[
+                'text-[1.5rem] font-bold tabular-nums leading-none',
+                head === 'great'
+                  ? 'text-emerald-600 dark:text-emerald-300'
+                  : head === 'regretful'
+                    ? 'text-rose-600 dark:text-rose-300'
+                    : 'text-ink-900 dark:text-night-100',
+              ].join(' ')}
+            >
+              {f(t.recap_satisfaction, { pct: recap.satisfactionPct })}
+            </span>
+            {delta !== null && (
+              <span className="text-[0.75rem] font-semibold text-ink-500 dark:text-night-300 tabular-nums">
+                {delta > 0
+                  ? f(t.recap_delta_up, { n: delta })
+                  : delta < 0
+                    ? f(t.recap_delta_down, { n: Math.abs(delta) })
+                    : t.recap_delta_same}
+              </span>
+            )}
+          </div>
+        )}
+
+        {total > 0 && (
+          <div
+            className="mt-3 h-2.5 rounded-full overflow-hidden flex bg-ink-100 dark:bg-night-700"
+            aria-hidden
+          >
+            <div style={{ width: `${pct(recap.goodAmount)}%` }} className="bg-emerald-400" />
+            <div style={{ width: `${pct(recap.unratedAmount)}%` }} className="bg-ink-300 dark:bg-night-500" />
+            <div style={{ width: `${pct(recap.badAmount)}%` }} className="bg-rose-400" />
+          </div>
+        )}
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <RecapStat
+            label={`👍 ${t.recap_good}`}
+            amount={recap.goodAmount}
+            count={f(t.recap_count, { n: recap.goodCount })}
+            tone="good"
+          />
+          <RecapStat
+            label={`👎 ${t.recap_bad}`}
+            amount={recap.badAmount}
+            count={f(t.recap_count, { n: recap.badCount })}
+            tone="bad"
+          />
+          <RecapStat
+            label={t.recap_unrated}
+            amount={recap.unratedAmount}
+            count={f(t.recap_count, { n: recap.unratedCount })}
+            tone="neutral"
+          />
+        </div>
+
+        <p className="mt-3 rounded-2xl bg-ink-50 dark:bg-night-700/50 p-3 text-[0.8125rem] leading-relaxed text-ink-700 dark:text-night-200">
+          {headText}
+          {recap.badAmount > 0 &&
+            ` ${f(t.recap_regretShare, {
+              pct: recap.regretSharePct,
+              amount: formatYen(recap.badAmount),
+            })}`}
+        </p>
+
+        {recap.regrets.length > 0 && (
+          <RecapList
+            title={`👎 ${t.recap_regrets}`}
+            items={recap.regrets}
+            labelOf={(tx) => tx.memo || getMeta(tx.category).label}
+          />
+        )}
+        {recap.bestBuys.length > 0 && (
+          <RecapList
+            title={`👍 ${t.recap_best}`}
+            items={recap.bestBuys}
+            labelOf={(tx) => tx.memo || getMeta(tx.category).label}
+          />
+        )}
+
+        {recap.unratedCount > 0 && (
+          <button
+            type="button"
+            data-recap-rate
+            onClick={onRateUnrated}
+            className="tap-shrink mt-3 w-full min-h-11 rounded-2xl px-4 flex items-center justify-center gap-1 text-[0.8125rem] font-semibold bg-gradient-to-br from-brand-500 to-brand-400 text-white shadow-ios"
+          >
+            {f(t.recap_rateCta, { n: recap.unratedCount })}
+            <ChevronRight size={15} />
+          </button>
+        )}
+
+        <div className="mt-3 pt-3 border-t border-ink-100 dark:border-night-700 grid grid-cols-2 gap-3 text-[0.75rem]">
+          <SummaryBlock label={t.income} value={formatYen(recap.income)} tone="good" />
+          <SummaryBlock label={t.expense} value={formatYen(recap.expense)} tone="bad" />
+        </div>
+      </div>
     </Card>
+  );
+}
+
+function RecapStat({
+  label,
+  amount,
+  count,
+  tone,
+}: {
+  label: string;
+  amount: number;
+  count: string;
+  tone: 'good' | 'bad' | 'neutral';
+}) {
+  return (
+    <div className="rounded-2xl bg-ink-50 dark:bg-night-700/50 px-2.5 py-2 text-center">
+      <div className="text-[0.625rem] font-semibold text-ink-600 dark:text-night-300 truncate">
+        {label}
+      </div>
+      <div
+        className={[
+          'mt-0.5 text-[0.875rem] font-bold tabular-nums',
+          tone === 'good'
+            ? 'text-emerald-600 dark:text-emerald-300'
+            : tone === 'bad'
+              ? 'text-rose-600 dark:text-rose-300'
+              : 'text-ink-900 dark:text-night-100',
+        ].join(' ')}
+      >
+        {formatYen(amount)}
+      </div>
+      <div className="text-[0.625rem] text-ink-500 dark:text-night-300 tabular-nums">
+        {count}
+      </div>
+    </div>
+  );
+}
+
+function RecapList({
+  title,
+  items,
+  labelOf,
+}: {
+  title: string;
+  items: Transaction[];
+  labelOf: (t: Transaction) => string;
+}) {
+  return (
+    <div className="mt-3">
+      <h3 className="px-1 text-[0.75rem] font-bold text-ink-700 dark:text-night-200">
+        {title}
+      </h3>
+      <ul className="mt-1 rounded-2xl bg-ink-50 dark:bg-night-700/50 px-3 py-1.5 text-[0.8125rem]">
+        {items.map((tx) => (
+          <li key={tx.id} className="flex items-center gap-2 py-1">
+            <span className="flex-1 min-w-0 truncate text-ink-800 dark:text-night-100">
+              {labelOf(tx)}
+            </span>
+            <span className="shrink-0 tabular-nums font-semibold text-ink-900 dark:text-night-100">
+              {formatYen(tx.amount)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

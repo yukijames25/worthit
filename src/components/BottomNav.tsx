@@ -19,7 +19,7 @@ export function BottomNav({ active, onChange, hasResult }: Props) {
   return (
     <nav
       className="fixed bottom-0 inset-x-0 z-30 px-3 pb-3 safe-bottom pointer-events-none"
-      aria-label={t.nav_settings}
+      aria-label={t.nav_label}
     >
       <div className="mx-auto max-w-md pointer-events-auto">
         <div

@@ -21,15 +21,20 @@ export function monthRangeOf(ts: number): MonthRange {
 }
 
 export function monthRangeFromDate(year: number, month0: number): MonthRange {
-  const start = new Date(year, month0, 1, 0, 0, 0, 0).getTime();
-  const end = new Date(year, month0 + 1, 1, 0, 0, 0, 0).getTime();
+  // month0 が 0–11 の外（例: 1 月から 2 か月前 = -2）でも正しい年月になるよう、
+  // Date に正規化させてから年・月を読み直す。
+  const first = new Date(year, month0, 1, 0, 0, 0, 0);
+  const y = first.getFullYear();
+  const m0 = first.getMonth();
+  const start = first.getTime();
+  const end = new Date(y, m0 + 1, 1, 0, 0, 0, 0).getTime();
   return {
     start,
     end,
-    month: month0 + 1,
-    year,
-    label: `${year}年${month0 + 1}月`,
-    key: `${year}-${String(month0 + 1).padStart(2, '0')}`,
+    month: m0 + 1,
+    year: y,
+    label: `${y}年${m0 + 1}月`,
+    key: `${y}-${String(m0 + 1).padStart(2, '0')}`,
   };
 }
 

@@ -101,6 +101,10 @@ export interface CategoryInsight {
   goodAmount: number;
   badAmount: number;
   neutralAmount: number;
+  /** 👍 がついた件数。 */
+  goodCount: number;
+  /** 👎 がついた件数。 */
+  badCount: number;
   /** -1..1。+ = 満足、− = 後悔。 */
   score: number;
 }

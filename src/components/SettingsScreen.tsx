@@ -31,9 +31,14 @@ import {
   diffImport,
   downloadCsv,
   type ImportRow,
-  parseCsv,
   transactionsToCsv,
 } from '../utils/csv';
+import {
+  decodeCsvBytes,
+  parseAnyCsv,
+  type CsvEncoding,
+  type CsvFormat,
+} from '../utils/csvImport';
 import { formatYen, toDateKey } from '../utils/format';
 import { ImportPrompt } from './ImportPrompt';
 
@@ -125,17 +130,30 @@ export function SettingsScreen({
     fresh: ImportRow[];
     duplicates: number;
     errors: string[];
+    skipped: number;
+    format: CsvFormat | null;
+    encoding: CsvEncoding;
   } | null>(null);
 
   const handleFile = async (file: File) => {
-    const text = await file.text();
-    const parsed = parseCsv(text);
+    // 銀行・カード会社の CSV は Shift_JIS が多いので、バイト列から文字コードを判定する
+    const { text, encoding } = decodeCsvBytes(
+      new Uint8Array(await file.arrayBuffer()),
+    );
+    const parsed = parseAnyCsv(text);
     if (parsed.malformed) {
-      window.alert(`CSVを読み取れませんでした: ${parsed.errors.join(', ')}`);
+      window.alert(f(t.import_failed, { reason: parsed.errors.join(', ') }));
       return;
     }
     const { fresh, duplicates } = diffImport(parsed.rows, transactions);
-    setImportState({ fresh, duplicates, errors: parsed.errors });
+    setImportState({
+      fresh,
+      duplicates,
+      errors: parsed.errors,
+      skipped: parsed.skipped,
+      format: parsed.format,
+      encoding,
+    });
   };
 
   return (
@@ -547,7 +565,7 @@ export function SettingsScreen({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,text/csv,text/plain,application/vnd.ms-excel"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -590,6 +608,9 @@ export function SettingsScreen({
         fresh={importState?.fresh ?? []}
         duplicates={importState?.duplicates ?? 0}
         errors={importState?.errors ?? []}
+        skipped={importState?.skipped ?? 0}
+        format={importState?.format ?? null}
+        encoding={importState?.encoding ?? 'utf-8'}
         onCancel={() => setImportState(null)}
         onConfirm={() => {
           if (importState) onImportCsv(importState.fresh);
