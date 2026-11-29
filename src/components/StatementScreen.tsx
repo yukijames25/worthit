@@ -121,12 +121,16 @@ export function StatementScreen({
       {loadError && (
         <div className="mb-3 rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 p-3.5">
           <div className="text-[0.6875rem] font-bold text-rose-700 dark:text-rose-200 uppercase tracking-wider">
-            ⚠️ データ取得エラー
+            {t.load_error_title}
           </div>
-          <div className="mt-1 text-[0.75rem] text-rose-700 dark:text-rose-200 leading-relaxed break-words">
+          <div className="mt-1 text-[0.75rem] text-rose-700 dark:text-rose-200 leading-relaxed">
+            {t.load_error_body}
+          </div>
+          <div className="mt-1 text-[0.6875rem] text-rose-700/80 dark:text-rose-200/80 leading-relaxed break-words">
             {loadError}
           </div>
-          {loadError.toLowerCase().includes('household_id') && (
+          {/* スキーマ未適用のヒントは開発者向け（本番の利用者には出さない） */}
+          {import.meta.env.DEV && loadError.toLowerCase().includes('household_id') && (
             <div className="mt-2 text-[0.6875rem] text-rose-700/80 dark:text-rose-200/80 leading-relaxed">
               💡 Supabase の SQL Editor で <code className="font-mono">supabase/schema.sql</code> を再実行してください。
             </div>
@@ -540,7 +544,7 @@ function TransactionRow({
             onClick={() => {
               if (transaction.imagePath) onOpenImage(transaction.imagePath);
             }}
-            aria-label="レシート画像を見る"
+            aria-label={t.img_view}
             className="tap-shrink size-11 rounded-xl overflow-hidden shrink-0 bg-ink-100 dark:bg-night-700 flex items-center justify-center"
           >
             {thumbUrl ? (

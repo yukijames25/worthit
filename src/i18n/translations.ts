@@ -348,6 +348,54 @@ export interface Strings {
 
   // 購入前の確認・法務リンク
   upgrade_legalNote: string;
+
+  // 直書きだった日本語（購入・設定・移行・画像・読み込みエラー）
+  pro_feat_csv: string;
+  pro_feat_charts: string;
+  pro_feat_pdf: string;
+  pro_feat_catBudget: string;
+  pro_feat_future: string;
+  pro_loginFirst: string;
+  pro_upgrade: string;
+  pro_isProFeature: string;
+  pro_monthlyPlan: string;
+  pro_perMonth: string;
+  pro_cancelAnytime: string;
+  pro_redirecting: string;
+  pro_stripeNote: string;
+  pro_status_pastDue: string;
+  pro_status_trialing: string;
+  pro_status_active: string;
+  pro_nextRenewal: string;
+  pro_manage: string;
+  pro_pitch: string;
+  pro_learnMore: string;
+  set_aiCoachBadge: string;
+  set_aiCoachTitle: string;
+  set_aiCoachSub: string;
+  set_catBudget: string;
+  set_countUnit: string;
+  set_catBudgetSubPro: string;
+  set_catBudgetSubFree: string;
+  set_payslip: string;
+  set_payslipSub: string;
+  set_household: string;
+  set_householdSub: string;
+  set_notion: string;
+  set_notionSub: string;
+  set_pdf: string;
+  set_pdfGenerating: string;
+  pdf_failed: string;
+  mig_aria: string;
+  img_failed: string;
+  img_preview: string;
+  img_receipt: string;
+  img_view: string;
+  load_error_title: string;
+  load_error_body: string;
+
+  // Pro の価格表示
+  pro_pitchPrice: string;
 }
 
 const ja: Strings = {
@@ -530,7 +578,7 @@ const ja: Strings = {
   mig_expSum: '支出合計',
   mig_incSum: '収入合計',
   mig_uploadBtn: 'アップロードする',
-  mig_dismissBtn: '破棄してクラウドの状態で続ける',
+  mig_dismissBtn: 'アップロードせずにクラウドの状態で続ける（この端末の記録は消えません）',
 
   update_title: '新しいバージョンがあります',
   update_body: 'タップで最新を読み込みます',
@@ -689,6 +737,54 @@ const ja: Strings = {
 
   // 購入前の確認・法務リンク
   upgrade_legalNote: '月額の自動更新です。購入すると {terms} に同意したものとみなします。料金・解約・返金は {tokushoho} をご確認ください。',
+
+  // 直書きだった日本語（購入・設定・移行・画像・読み込みエラー）
+  pro_feat_csv: '📥 CSVインポート',
+  pro_feat_charts: '📊 年間チャート + カスタム期間',
+  pro_feat_pdf: '📄 PDFレポート',
+  pro_feat_catBudget: '💰 カテゴリ別予算',
+  pro_feat_future: '🎯 これからの新機能',
+  pro_loginFirst: 'Pro プランにアップグレードするにはまず Google でログインしてください。',
+  pro_upgrade: 'Pro にアップグレード',
+  pro_isProFeature: 'は Pro 機能です',
+  pro_monthlyPlan: '月額プラン',
+  pro_perMonth: '/ 月',
+  pro_cancelAnytime: 'いつでもキャンセル可能。次の請求日まで Pro 機能を使えます。',
+  pro_redirecting: 'Stripe へ移動中…',
+  pro_stripeNote: '決済は Stripe を経由します。クレジットカード情報を worthit が保持することはありません。',
+  pro_status_pastDue: '⚠️ お支払いが滞っています',
+  pro_status_trialing: 'トライアル中',
+  pro_status_active: 'アクティブ',
+  pro_nextRenewal: '次回更新: {date}',
+  pro_manage: '購読を管理 (Stripe)',
+  pro_pitch: 'CSVインポート・年間チャート・カテゴリ別予算・PDFレポート。',
+  pro_learnMore: '詳しく見る',
+  set_aiCoachBadge: 'NEW · 無料3回/月',
+  set_aiCoachTitle: 'AI パーソナル FP',
+  set_aiCoachSub: 'あなたの支出傾向と満足度から、優しくアドバイス',
+  set_catBudget: 'カテゴリ別予算',
+  set_countUnit: '{n}件',
+  set_catBudgetSubPro: '外食・趣味など、カテゴリごとに月の上限を設定',
+  set_catBudgetSubFree: 'カテゴリごとに上限を設定 (Pro 限定)',
+  set_payslip: '給与明細チェック',
+  set_payslipSub: '明細の数字を公開の料率と突き合わせる（端末内で計算・保存なし）',
+  set_household: '家族グループ',
+  set_householdSub: '家族や同居人とトランザクションを共有',
+  set_notion: 'Notion 自動同期',
+  set_notionSub: '記録を Notion データベースにも自動保存',
+  set_pdf: 'PDFレポートをダウンロード',
+  set_pdfGenerating: 'PDF生成中…',
+  pdf_failed: 'PDF 生成に失敗しました: {msg}',
+  mig_aria: 'ローカルデータの移行',
+  img_failed: '画像を読み込めませんでした',
+  img_preview: '画像プレビュー',
+  img_receipt: 'レシート',
+  img_view: 'レシート画像を見る',
+  load_error_title: '⚠️ クラウドから記録を読み込めませんでした',
+  load_error_body: '通信状況を確認してください。接続が戻ると自動で読み直します。この端末で送信待ちの記録は残っています。',
+
+  // Pro の価格表示
+  pro_pitchPrice: 'すべて月額 {price} でアンロック。',
 };
 
 const en: Strings = {
@@ -873,7 +969,7 @@ const en: Strings = {
   mig_expSum: 'Total expense',
   mig_incSum: 'Total income',
   mig_uploadBtn: 'Upload',
-  mig_dismissBtn: 'Discard and use cloud as is',
+  mig_dismissBtn: "Continue with cloud data (this device's records are kept)",
 
   update_title: 'New version available',
   update_body: 'Tap to reload',
@@ -1034,6 +1130,54 @@ const en: Strings = {
 
   // 購入前の確認・法務リンク
   upgrade_legalNote: 'This is a monthly auto-renewing subscription. By purchasing you agree to the {terms}. See the {tokushoho} for price, cancellation and refunds.',
+
+  // 直書きだった日本語（購入・設定・移行・画像・読み込みエラー）
+  pro_feat_csv: '📥 CSV import',
+  pro_feat_charts: '📊 Yearly charts + custom ranges',
+  pro_feat_pdf: '📄 PDF reports',
+  pro_feat_catBudget: '💰 Per-category budgets',
+  pro_feat_future: '🎯 Upcoming features',
+  pro_loginFirst: 'Please sign in with Google before upgrading to Pro.',
+  pro_upgrade: 'Upgrade to Pro',
+  pro_isProFeature: 'is a Pro feature',
+  pro_monthlyPlan: 'Monthly plan',
+  pro_perMonth: '/ month',
+  pro_cancelAnytime: 'Cancel anytime. Pro stays active until the next billing date.',
+  pro_redirecting: 'Redirecting to Stripe…',
+  pro_stripeNote: 'Payments are processed by Stripe. worthit never stores your card details.',
+  pro_status_pastDue: '⚠️ Payment overdue',
+  pro_status_trialing: 'Trial',
+  pro_status_active: 'Active',
+  pro_nextRenewal: 'Renews on {date}',
+  pro_manage: 'Manage subscription (Stripe)',
+  pro_pitch: 'CSV import, yearly charts, per-category budgets and PDF reports.',
+  pro_learnMore: 'Learn more',
+  set_aiCoachBadge: 'NEW · 3 free/month',
+  set_aiCoachTitle: 'AI money coach',
+  set_aiCoachSub: 'Gentle advice based on your spending and satisfaction',
+  set_catBudget: 'Per-category budgets',
+  set_countUnit: '{n}',
+  set_catBudgetSubPro: 'Set a monthly limit per category, e.g. dining or hobbies',
+  set_catBudgetSubFree: 'Set limits per category (Pro)',
+  set_payslip: 'Payslip check',
+  set_payslipSub: 'Compare your payslip with published rates (calculated on device, nothing saved)',
+  set_household: 'Family group',
+  set_householdSub: 'Share records with family or housemates',
+  set_notion: 'Notion auto-sync',
+  set_notionSub: 'Also save records to a Notion database',
+  set_pdf: 'Download PDF report',
+  set_pdfGenerating: 'Generating PDF…',
+  pdf_failed: 'Couldn\'t create the PDF: {msg}',
+  mig_aria: 'Move local data',
+  img_failed: 'Couldn\'t load the image',
+  img_preview: 'Image preview',
+  img_receipt: 'Receipt',
+  img_view: 'View receipt',
+  load_error_title: '⚠️ Couldn\'t load records from the cloud',
+  load_error_body: 'Check your connection — we\'ll reload automatically when you\'re back online. Pending records on this device are kept.',
+
+  // Pro の価格表示
+  pro_pitchPrice: 'All unlocked for {price}/month.',
 };
 
 export const TRANSLATIONS: Record<Locale, Strings> = { ja, en };

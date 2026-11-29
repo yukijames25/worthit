@@ -11,13 +11,13 @@ interface Props {
   feature?: string;
 }
 
-const PRO_FEATURES = [
-  '📥 CSVインポート',
-  '📊 年間チャート + カスタム期間',
-  '📄 PDFレポート',
-  '💰 カテゴリ別予算',
-  '🎯 これからの新機能',
-];
+const PRO_FEATURE_KEYS = [
+  'pro_feat_csv',
+  'pro_feat_charts',
+  'pro_feat_pdf',
+  'pro_feat_catBudget',
+  'pro_feat_future',
+] as const;
 
 export function UpgradeSheet({ open, onClose, feature }: Props) {
   const { mode } = useAuth();
@@ -29,9 +29,7 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
 
   const handleUpgrade = async () => {
     if (mode !== 'authenticated') {
-      setError(
-        'Pro プランにアップグレードするにはまず Google でログインしてください。',
-      );
+      setError(t.pro_loginFirst);
       return;
     }
     setLoading(true);
@@ -55,7 +53,7 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Pro にアップグレード"
+        aria-label={t.pro_upgrade}
         className={[
           'absolute inset-x-0 bottom-0 max-h-[92vh] overflow-y-auto rounded-t-[28px]',
           'bg-white text-ink-900 dark:bg-night-900 dark:text-night-100',
@@ -68,7 +66,7 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t.close}
             className="tap-shrink size-9 rounded-full bg-ink-100 dark:bg-night-700 flex items-center justify-center text-ink-600 dark:text-night-200"
           >
             <X size={16} />
@@ -90,7 +88,7 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
                   <Sparkles size={12} />
                   {feature}
                 </span>{' '}
-                は Pro 機能です
+                {t.pro_isProFeature}
               </p>
             )}
           </div>
@@ -98,24 +96,24 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
           {/* 価格 */}
           <div className="mt-6 mx-auto rounded-3xl p-5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-500/10 dark:to-orange-500/10 border border-amber-200/50 dark:border-amber-500/30">
             <div className="text-[0.6875rem] tracking-wider uppercase font-semibold text-amber-700 dark:text-amber-300">
-              月額プラン
+              {t.pro_monthlyPlan}
             </div>
             <div className="mt-1 flex items-baseline gap-1">
               <span className="text-[2rem] font-bold text-ink-900 dark:text-night-100 leading-none tabular-nums">
                 ¥480
               </span>
               <span className="text-[0.875rem] text-ink-500 dark:text-night-300">
-                / 月
+                {t.pro_perMonth}
               </span>
             </div>
             <p className="mt-2 text-[0.75rem] text-ink-600 dark:text-night-300 leading-relaxed">
-              いつでもキャンセル可能。次の請求日まで Pro 機能を使えます。
+              {t.pro_cancelAnytime}
             </p>
           </div>
 
           {/* 特典 */}
           <ul className="mt-5 space-y-2.5">
-            {PRO_FEATURES.map((f) => (
+            {PRO_FEATURE_KEYS.map((k) => t[k]).map((f) => (
               <li
                 key={f}
                 className="flex items-center gap-2.5 rounded-2xl p-3 bg-ink-50 dark:bg-night-700/50"
@@ -147,11 +145,11 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
             ].join(' ')}
           >
             <Crown size={16} strokeWidth={2.6} />
-            {loading ? 'Stripeへ移動中…' : 'Pro にアップグレード'}
+            {loading ? t.pro_redirecting : t.pro_upgrade}
           </button>
 
           <p className="mt-3 text-center text-[0.6875rem] text-ink-400 dark:text-night-400 leading-relaxed">
-            決済は Stripe を経由します。クレジットカード情報を worthit が保持することはありません。
+            {t.pro_stripeNote}
           </p>
           <p className="mt-2 text-center text-[0.6875rem] text-ink-500 dark:text-night-300 leading-relaxed">
             {t.upgrade_legalNote.split(/(\{terms\}|\{tokushoho\})/).map((piece, i) =>

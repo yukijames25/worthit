@@ -23,6 +23,7 @@ import { useRecurring } from './hooks/useRecurring';
 import { useSubscription } from './hooks/useSubscription';
 import { diagnose } from './utils/scoring';
 import { useTranslation } from './i18n/useTranslation';
+import { format } from './i18n/translations';
 import type { ScreenId, Transaction } from './types';
 
 // recharts / heavy result tree は遅延ロード
@@ -383,7 +384,7 @@ function Shell() {
                   } else {
                     setUpgradeOpen({
                       open: true,
-                      feature: 'カテゴリ別予算',
+                      feature: t.set_catBudget,
                     });
                   }
                 }}
@@ -395,7 +396,7 @@ function Shell() {
                 pdfGenerating={pdfJob !== null}
                 onGeneratePdf={async () => {
                   if (!subscription.isPro) {
-                    setUpgradeOpen({ open: true, feature: 'PDFレポート' });
+                    setUpgradeOpen({ open: true, feature: t.set_pdf });
                     return;
                   }
                   if (pdfJob) return;
@@ -410,8 +411,9 @@ function Shell() {
                     });
                   } catch (e) {
                     window.alert(
-                      'PDF 生成に失敗しました: ' +
-                        (e instanceof Error ? e.message : String(e)),
+                      format(t.pdf_failed, {
+                        msg: e instanceof Error ? e.message : String(e),
+                      }),
                     );
                   } finally {
                     setPdfJob(null);

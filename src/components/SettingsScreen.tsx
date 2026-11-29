@@ -242,13 +242,13 @@ export function SettingsScreen({
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[0.6875rem] tracking-wider uppercase font-bold text-white/80">
-              NEW · 無料3回/月
+              {t.set_aiCoachBadge}
             </div>
             <div className="text-[1.0625rem] font-bold leading-tight">
-              AI パーソナル FP
+              {t.set_aiCoachTitle}
             </div>
             <div className="text-[0.6875rem] text-white/85 leading-snug">
-              あなたの支出傾向と満足度から、優しくアドバイス
+              {t.set_aiCoachSub}
             </div>
           </div>
           <ChevronRight size={20} className="text-white/80 shrink-0" />
@@ -282,7 +282,7 @@ export function SettingsScreen({
           </div>
           <div className="flex-1 text-left min-w-0">
             <div className="text-[0.875rem] font-semibold flex items-center gap-1.5">
-              カテゴリ別予算
+              {t.set_catBudget}
               {!isPro && (
                 <span className="text-[0.5625rem] font-bold tracking-wide rounded-full px-1.5 py-0.5 bg-gradient-to-br from-amber-400 to-orange-500 text-white">
                   PRO
@@ -290,14 +290,12 @@ export function SettingsScreen({
               )}
               {isPro && perCategoryBudgetCount > 0 && (
                 <span className="text-[0.6875rem] text-ink-400 dark:text-night-400 tabular-nums font-normal">
-                  {perCategoryBudgetCount}件
+                  {f(t.set_countUnit, { n: perCategoryBudgetCount })}
                 </span>
               )}
             </div>
             <div className="text-[0.6875rem] text-ink-500 dark:text-night-300">
-              {isPro
-                ? '外食・趣味など、カテゴリごとに月の上限を設定'
-                : 'カテゴリごとに上限を設定 (Pro 限定)'}
+              {isPro ? t.set_catBudgetSubPro : t.set_catBudgetSubFree}
             </div>
           </div>
           <ChevronRight
@@ -315,9 +313,9 @@ export function SettingsScreen({
             <FileCheck2 size={16} />
           </div>
           <div className="flex-1 text-left min-w-0">
-            <div className="text-[0.875rem] font-semibold">給与明細チェック</div>
+            <div className="text-[0.875rem] font-semibold">{t.set_payslip}</div>
             <div className="text-[0.6875rem] text-ink-500 dark:text-night-300">
-              明細の数字を公開の料率と突き合わせる（端末内で計算・保存なし）
+              {t.set_payslipSub}
             </div>
           </div>
           <ChevronRight
@@ -387,7 +385,7 @@ export function SettingsScreen({
             </div>
             <div className="flex-1 text-left min-w-0">
               <div className="text-[0.875rem] font-semibold flex items-center gap-1.5">
-                家族グループ
+                {t.set_household}
                 {!isPro && (
                   <span className="text-[0.5625rem] font-bold tracking-wide rounded-full px-1.5 py-0.5 bg-gradient-to-br from-amber-400 to-orange-500 text-white">
                     PRO
@@ -395,7 +393,7 @@ export function SettingsScreen({
                 )}
               </div>
               <div className="text-[0.6875rem] text-ink-500 dark:text-night-300">
-                家族や同居人とトランザクションを共有
+                {t.set_householdSub}
               </div>
             </div>
             <ChevronRight
@@ -407,7 +405,7 @@ export function SettingsScreen({
             type="button"
             onClick={() => {
               if (!isPro) {
-                onUpgrade('Notion 自動同期');
+                onUpgrade(t.set_notion);
               } else {
                 onOpenNotion();
               }
@@ -419,7 +417,7 @@ export function SettingsScreen({
             </div>
             <div className="flex-1 text-left min-w-0">
               <div className="text-[0.875rem] font-semibold flex items-center gap-1.5">
-                Notion 自動同期
+                {t.set_notion}
                 {!isPro && (
                   <span className="text-[0.5625rem] font-bold tracking-wide rounded-full px-1.5 py-0.5 bg-gradient-to-br from-amber-400 to-orange-500 text-white">
                     PRO
@@ -427,7 +425,7 @@ export function SettingsScreen({
                 )}
               </div>
               <div className="text-[0.6875rem] text-ink-500 dark:text-night-300">
-                記録を Notion データベースにも自動保存
+                {t.set_notionSub}
               </div>
             </div>
             <ChevronRight
@@ -628,7 +626,7 @@ export function SettingsScreen({
             ].join(' ')}
           >
             {isPro ? <FileText size={14} /> : <Lock size={14} />}
-            {pdfGenerating ? 'PDF生成中…' : 'PDFレポートをダウンロード'}
+            {pdfGenerating ? t.set_pdfGenerating : t.set_pdf}
             {!isPro && (
               <span className="ml-1 text-[0.625rem] font-bold tracking-wide rounded-full px-1.5 py-0.5 bg-gradient-to-br from-amber-400 to-orange-500 text-white">
                 PRO
@@ -738,6 +736,7 @@ function ProSection({
   currentPeriodEnd: number | null;
   onUpgrade: () => void;
 }) {
+  const { t, f } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -774,14 +773,14 @@ function ProSection({
         <div className="rounded-2xl bg-white/70 dark:bg-night-800/70 p-3 mb-3">
           <div className="text-[0.6875rem] uppercase tracking-wider font-semibold text-amber-700 dark:text-amber-300">
             {planStatus === 'past_due'
-              ? '⚠️ お支払いが滞っています'
+              ? t.pro_status_pastDue
               : planStatus === 'trialing'
-                ? 'トライアル中'
-                : 'アクティブ'}
+                ? t.pro_status_trialing
+                : t.pro_status_active}
           </div>
           {periodStr && (
             <div className="mt-0.5 text-[0.8125rem] font-semibold text-ink-900 dark:text-night-100">
-              次回更新: {periodStr}
+              {f(t.pro_nextRenewal, { date: periodStr })}
             </div>
           )}
         </div>
@@ -795,7 +794,7 @@ function ProSection({
             loading ? 'opacity-60 cursor-wait' : '',
           ].join(' ')}
         >
-          {loading ? 'Stripe へ移動中…' : '購読を管理 (Stripe)'}
+          {loading ? t.pro_redirecting : t.pro_manage}
         </button>
         {error && (
           <div className="mt-2 text-[0.6875rem] text-rose-600 dark:text-rose-300">
@@ -827,8 +826,8 @@ function ProSection({
           </h2>
         </div>
         <p className="mt-1 text-[0.75rem] text-ink-600 dark:text-night-300 leading-relaxed">
-          CSVインポート・年間チャート・カテゴリ別予算・PDFレポート。
-          すべて月額 <strong>¥480</strong> でアンロック。
+          {t.pro_pitch}{' '}
+          {f(t.pro_pitchPrice, { price: '¥480' })}
         </p>
         <button
           type="button"
@@ -836,7 +835,7 @@ function ProSection({
           className="tap-shrink mt-4 w-full rounded-2xl py-3 flex items-center justify-center gap-1.5 font-bold text-[0.875rem] bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-ios"
         >
           <Crown size={14} strokeWidth={2.6} />
-          詳しく見る
+          {t.pro_learnMore}
         </button>
       </div>
     </section>
