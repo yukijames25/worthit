@@ -333,6 +333,18 @@ export interface Strings {
   storage_failed_quota: string;
   storage_failed_unavailable: string;
   dismiss: string;
+
+  // 診断情報・法務リンク・エラー画面
+  diag_copy: string;
+  diag_copied: string;
+  diag_copyFailed: string;
+  diag_note: string;
+  legal_privacy: string;
+  legal_terms: string;
+  legal_tokushoho: string;
+  crash_title: string;
+  crash_body: string;
+  crash_reload: string;
 }
 
 const ja: Strings = {
@@ -659,6 +671,18 @@ const ja: Strings = {
   storage_failed_quota: '端末の保存容量がいっぱいで、記録を保存できませんでした。設定の「CSVエクスポート」でバックアップし、不要なデータを消してください。',
   storage_failed_unavailable: 'この端末に記録を保存できません（プライベートブラウズ、またはサイトデータのブロック）。アプリを閉じると記録が消えます。',
   dismiss: '閉じる',
+
+  // 診断情報・法務リンク・エラー画面
+  diag_copy: '不具合報告用の診断情報をコピー',
+  diag_copied: 'コピーしました。不具合報告に貼り付けてください。',
+  diag_copyFailed: 'コピーできませんでした。下の内容を選択してコピーしてください。',
+  diag_note: '端末の種類・エラーの種類と発生場所だけを含みます。記録の中身・メールアドレス・ユーザーIDは含みません。送信はされません。',
+  legal_privacy: 'プライバシーポリシー',
+  legal_terms: '利用規約',
+  legal_tokushoho: '特定商取引法に基づく表記',
+  crash_title: '問題が発生しました',
+  crash_body: '画面を表示できませんでした。記録は端末またはクラウドに残っています。再読み込みしても直らない場合は、診断情報をコピーして報告してください。',
+  crash_reload: '再読み込み',
 };
 
 const en: Strings = {
@@ -989,6 +1013,18 @@ const en: Strings = {
   storage_failed_quota: 'This device is out of storage, so your records couldn\'t be saved. Export a CSV backup from Settings and free up space.',
   storage_failed_unavailable: 'Records can\'t be saved on this device (private browsing or blocked site data). They\'ll be lost when you close the app.',
   dismiss: 'Dismiss',
+
+  // 診断情報・法務リンク・エラー画面
+  diag_copy: 'Copy diagnostics for a bug report',
+  diag_copied: 'Copied. Paste it into your bug report.',
+  diag_copyFailed: 'Couldn\'t copy. Select the text below and copy it.',
+  diag_note: 'Includes only device info and error types/locations. No records, email address or user ID. Nothing is sent.',
+  legal_privacy: 'Privacy Policy',
+  legal_terms: 'Terms of Service',
+  legal_tokushoho: 'Legal Notice (Specified Commercial Transactions Act)',
+  crash_title: 'Something went wrong',
+  crash_body: 'The screen couldn\'t be shown. Your records are still saved. If reloading doesn\'t help, copy the diagnostics and report the issue.',
+  crash_reload: 'Reload',
 };
 
 export const TRANSLATIONS: Record<Locale, Strings> = { ja, en };

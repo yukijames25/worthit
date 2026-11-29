@@ -42,6 +42,7 @@ import {
 } from '../utils/csvImport';
 import { formatYen, toDateKey } from '../utils/format';
 import { ImportPrompt } from './ImportPrompt';
+import { buildReport } from '../lib/diagnostics';
 
 interface Props {
   onReset: () => void;
@@ -65,6 +66,8 @@ interface Props {
   onOpenNotion: () => void;
   onOpenAiCoach: () => void;
   onOpenPayslip: () => void;
+  /** 診断情報に載せる送信状況（件数と状態だけ）。 */
+  syncInfo: { pending: number; state: string };
 }
 
 const FONT_SAMPLE_SIZE: Record<FontScale, string> = {
@@ -95,11 +98,27 @@ export function SettingsScreen({
   onOpenNotion,
   onOpenAiCoach,
   onOpenPayslip,
+  syncInfo,
 }: Props) {
   const { theme, fontScale, locale, setTheme, setFontScale, setLocale } =
     useSettings();
   const { mode, user, signInWithGoogle, signOut, exitLocal } = useAuth();
   const { t, f } = useTranslation();
+  const [diag, setDiag] = useState<{ text: string; copied: boolean } | null>(null);
+
+  const copyDiagnostics = async () => {
+    const text = buildReport({
+      locale,
+      authMode: mode,
+      pendingSync: syncInfo.pending,
+      syncState: syncInfo.state,
+    });
+    const copied = await navigator.clipboard
+      .writeText(text)
+      .then(() => true)
+      .catch(() => false);
+    setDiag({ text, copied });
+  };
 
   const THEME_OPTIONS: Array<{
     id: ThemeMode;
@@ -656,6 +675,53 @@ export function SettingsScreen({
               </span>
             ))}
         </p>
+
+        <nav aria-label={t.settings_about} className="mt-4 flex flex-col">
+          {[
+            { href: '/legal/privacy.html', label: t.legal_privacy },
+            { href: '/legal/terms.html', label: t.legal_terms },
+            { href: '/legal/tokushoho.html', label: t.legal_tokushoho },
+          ].map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              target="_blank"
+              rel="noopener"
+              className="min-h-11 flex items-center justify-between text-[0.8125rem] font-semibold text-ink-700 dark:text-night-200 border-b border-ink-100 dark:border-night-700 last:border-b-0"
+            >
+              {l.label}
+              <span aria-hidden className="text-ink-400">›</span>
+            </a>
+          ))}
+        </nav>
+
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => void copyDiagnostics()}
+            className="tap-shrink w-full min-h-11 rounded-2xl py-3 text-[0.8125rem] font-semibold bg-ink-50 text-ink-700 dark:bg-night-700 dark:text-night-200"
+          >
+            {t.diag_copy}
+          </button>
+          <p className="mt-2 text-[0.6875rem] leading-relaxed text-ink-400 dark:text-night-400">
+            {t.diag_note}
+          </p>
+          {diag && (
+            <div className="mt-2" role="status">
+              <p className="text-[0.75rem] font-semibold text-ink-700 dark:text-night-200">
+                {diag.copied ? t.diag_copied : t.diag_copyFailed}
+              </p>
+              {!diag.copied && (
+                <textarea
+                  readOnly
+                  value={diag.text}
+                  aria-label={t.diag_copy}
+                  className="mt-2 w-full h-40 text-[0.6875rem] font-mono rounded-xl p-2 bg-ink-50 dark:bg-night-900"
+                />
+              )}
+            </div>
+          )}
+        </div>
       </Section>
     </div>
   );

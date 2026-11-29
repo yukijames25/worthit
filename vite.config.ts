@@ -4,7 +4,15 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
+// 診断情報に載せるビルド識別子（Vercel ではコミット SHA を使う）
+const BUILD_ID = `${new Date().toISOString().slice(0, 16)}Z ${
+  process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local'
+}`
+
 export default defineConfig({
+  define: {
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+  },
   plugins: [
     react(),
     VitePWA({
@@ -23,8 +31,8 @@ export default defineConfig({
       workbox: {
         // SPAなのでナビゲーション要求はすべて index.html にフォールバック
         navigateFallback: '/index.html',
-        // /api・/auth は外部処理、/lp は独立した静的LP（SWのSPAフォールバックで横取りさせない）
-        navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/lp/],
+        // /api・/auth は外部処理、/lp・/legal は独立した静的ページ（SWのSPAフォールバックで横取りさせない）
+        navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/lp/, /^\/legal\//],
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         // 使う人が限られる重いライブラリ（HEIC 変換・PDF 生成）と、アプリ本体では
         // 使わない LP・OGP 画像は、初回訪問時のプリキャッシュから外す。

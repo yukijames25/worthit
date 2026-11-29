@@ -391,6 +391,7 @@ function Shell() {
                 onOpenNotion={() => setNotionOpen(true)}
                 onOpenAiCoach={() => setAiCoachOpen(true)}
                 onOpenPayslip={() => setPayslipOpen(true)}
+                syncInfo={{ pending: sync.pending, state: sync.state }}
                 pdfGenerating={pdfJob !== null}
                 onGeneratePdf={async () => {
                   if (!subscription.isPro) {
