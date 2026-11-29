@@ -3,8 +3,12 @@ import {
   getAuthenticatedUser,
   getServiceSupabase,
   json,
+  requirePost,
+  serverError,
 } from './_lib.js';
 import { callAi, currentMonthKey } from './_ai.js';
+import { parseAiContext, parseQuestion, type AiContext } from './_validate.js';
+import { planFromStatus } from './_stripeSync.js';
 
 /**
  * POST /api/ai-coach
@@ -14,20 +18,12 @@ import { callAi, currentMonthKey } from './_ai.js';
  * - 無料プラン: 月 3 回まで (ai_usage テーブルでカウント)
  * - Pro: 無制限
  * - 個人情報は送らない: 集計済み統計 + ユーザーの質問のみ
+ * - Pro かどうかはクライアントの申告ではなく subscriptions テーブルで判定する
+ *   （以前は body.context.isPro を信用していたため、無料枠を回避できた）
  */
 
 const FREE_MONTHLY_LIMIT = 3;
 
-interface AiContext {
-  monthLabel: string;
-  income: number;
-  expense: number;
-  net: number;
-  topCategories: Array<{ category: string; amount: number; ratio: number }>;
-  satisfaction: { good: number; bad: number; neutral: number };
-  personality?: { name: string; tagline: string } | null;
-  isPro: boolean;
-}
 
 function buildSystemPrompt(): string {
   return `あなたは「worthit」の AI パーソナル FP (ファイナンシャル・プランナー) です。
@@ -72,55 +68,65 @@ function buildContextPrompt(ctx: AiContext): string {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    return json(res, 405, { error: 'method_not_allowed' });
-  }
-  const user = await getAuthenticatedUser(req);
-  if (!user) return json(res, 401, { error: 'unauthenticated' });
+  if (!requirePost(req, res)) return;
+  try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthenticated' });
 
-  const body = (req.body ?? {}) as {
-    question?: string;
-    context?: AiContext;
-  };
-  if (!body.question || !body.context) {
-    return json(res, 400, { error: 'question_and_context_required' });
-  }
-  // 質問は 500 文字までに制限 (悪用防止)
-  const question = String(body.question).slice(0, 500);
+    const body = (req.body ?? {}) as { question?: unknown; context?: unknown };
+    const question = parseQuestion(body.question);
+    const context = parseAiContext(body.context);
+    if (!question || !context) {
+      return json(res, 400, { error: 'question_and_context_required' });
+    }
 
-  const supabase = getServiceSupabase();
-  const monthKey = currentMonthKey();
+    const supabase = getServiceSupabase();
+    const monthKey = currentMonthKey();
 
-  // 無料枠チェック
-  const isPro = body.context.isPro;
-  let currentCount = 0;
-  if (!isPro) {
-    const { data: usage } = await supabase
-      .from('ai_usage')
-      .select('count')
-      .eq('user_id', user.id)
-      .eq('month_key', monthKey)
-      .maybeSingle();
-    currentCount = usage?.count ?? 0;
-    if (currentCount >= FREE_MONTHLY_LIMIT) {
+    const [{ data: sub, error: subErr }, { data: usage, error: usageErr }] =
+      await Promise.all([
+        supabase
+          .from('subscriptions')
+          .select('plan, status')
+          .eq('user_id', user.id)
+          .maybeSingle(),
+        supabase
+          .from('ai_usage')
+          .select('count')
+          .eq('user_id', user.id)
+          .eq('month_key', monthKey)
+          .maybeSingle(),
+      ]);
+    if (subErr || usageErr) {
+      return serverError(res, 'ai-coach:lookup', subErr ?? usageErr);
+    }
+    const isPro = sub?.plan === 'pro' && planFromStatus(String(sub.status)) === 'pro';
+    const currentCount = (usage?.count as number | undefined) ?? 0;
+
+    // 無料枠チェック
+    if (!isPro && currentCount >= FREE_MONTHLY_LIMIT) {
       return json(res, 402, {
         error: 'free_quota_exhausted',
         used: currentCount,
         limit: FREE_MONTHLY_LIMIT,
       });
     }
-  }
 
-  // AI 呼び出し
-  try {
-    const result = await callAi([
-      { role: 'system', content: buildSystemPrompt() },
-      { role: 'system', content: buildContextPrompt(body.context) },
-      { role: 'user', content: question },
-    ]);
+    let result: Awaited<ReturnType<typeof callAi>>;
+    try {
+      result = await callAi([
+        { role: 'system', content: buildSystemPrompt() },
+        { role: 'system', content: buildContextPrompt(context) },
+        { role: 'user', content: question },
+      ]);
+    } catch (e) {
+      console.error('[ai-coach] provider failed:', e instanceof Error ? e.message : e);
+      return json(res, 502, { error: 'ai_unavailable' });
+    }
 
-    // 利用回数をインクリメント (Pro でも記録は残す)
-    await supabase.from('ai_usage').upsert(
+    // 利用回数をインクリメント (Pro でも記録は残す)。
+    // 失敗しても回答は返す（利用者の責任ではないため）。ログに残す。
+    const { error: incErr } = await supabase.from('ai_usage').upsert(
       {
         user_id: user.id,
         month_key: monthKey,
@@ -129,6 +135,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
       { onConflict: 'user_id,month_key' },
     );
+    if (incErr) console.error('[ai-coach] usage increment failed:', incErr.message);
 
     return json(res, 200, {
       answer: result.text,
@@ -137,7 +144,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       limit: isPro ? null : FREE_MONTHLY_LIMIT,
     });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return json(res, 500, { error: msg });
+    return serverError(res, 'ai-coach', e);
   }
 }

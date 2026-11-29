@@ -49,7 +49,31 @@ export function json(res: VercelResponse, status: number, body: unknown) {
   res.send(JSON.stringify(body));
 }
 
+/**
+ * 予期しないエラー。詳細はサーバーログにだけ残し、利用者には汎用のコードを返す
+ * （DB やプロバイダのエラー文に内部情報が含まれることがあるため）。
+ */
+export function serverError(res: VercelResponse, where: string, err: unknown) {
+  console.error(`[${where}]`, err instanceof Error ? err.message : err);
+  return json(res, 500, { error: 'internal_error' });
+}
+
+/** POST 以外を 405 で返す。true なら処理を続けてよい。 */
+export function requirePost(req: VercelRequest, res: VercelResponse): boolean {
+  if (req.method === 'POST') return true;
+  res.setHeader('Allow', 'POST');
+  json(res, 405, { error: 'method_not_allowed' });
+  return false;
+}
+
+/**
+ * Stripe の戻り先などに使うアプリの URL。
+ * 本番では APP_ORIGIN（例: https://worthit-sigma.vercel.app）を設定して、
+ * リクエストヘッダから組み立てない（Host ヘッダの偽装で戻り先を変えられないように）。
+ */
 export function getAppOrigin(req: VercelRequest): string {
+  const fixed = process.env.APP_ORIGIN;
+  if (fixed && /^https?:\/\/[^/]+$/.test(fixed)) return fixed;
   const proto = (req.headers['x-forwarded-proto'] as string) ?? 'https';
   const host =
     (req.headers['x-forwarded-host'] as string) ??

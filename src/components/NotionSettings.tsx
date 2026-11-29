@@ -36,7 +36,7 @@ export function NotionSettings({ open, onClose }: Props) {
     try {
       const res = await authedFetch('/api/notion/test', {
         method: 'POST',
-        body: JSON.stringify({ token, databaseId: dbId }),
+        body: JSON.stringify({ token: token.trim(), databaseId: dbId.trim() }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (res.ok && data.ok) {

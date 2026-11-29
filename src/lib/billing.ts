@@ -19,6 +19,10 @@ export async function startCheckout(): Promise<void> {
       Authorization: `Bearer ${accessToken}`,
     },
   });
+  if (res.status === 409) {
+    // すでに Pro。二重契約させず、契約の管理画面へ
+    return openCustomerPortal();
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`Checkout failed (${res.status}): ${text}`);
