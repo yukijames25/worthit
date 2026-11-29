@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { safeRemoveItem, safeSetItem } from '../lib/safeStorage';
 
 const TOTAL_PREFIX = 'worthit.budget.';
 const PER_CATEGORY_PREFIX = 'worthit.categoryBudgets.';
@@ -41,11 +42,11 @@ export function useBudget() {
       if (typeof window === 'undefined') return;
       const k = totalKey(userId);
       if (next === null || !Number.isFinite(next) || next <= 0) {
-        window.localStorage.removeItem(k);
+        safeRemoveItem(k);
         setBudgetState(null);
       } else {
         const v = Math.round(next);
-        window.localStorage.setItem(k, String(v));
+        safeSetItem(k, String(v));
         setBudgetState(v);
       }
     },
@@ -62,7 +63,7 @@ export function useBudget() {
         } else {
           next[label] = Math.round(amount);
         }
-        window.localStorage.setItem(perCategoryKey(userId), JSON.stringify(next));
+        safeSetItem(perCategoryKey(userId), JSON.stringify(next));
         return next;
       });
     },

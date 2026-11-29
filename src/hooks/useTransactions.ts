@@ -6,6 +6,18 @@ import { useAuth } from '../context/AuthContext';
 import { useHousehold } from '../context/HouseholdContext';
 import { deleteReceipt, uploadReceipt } from '../lib/storage';
 import { authedFetch } from '../lib/billing';
+import { safeGetItem, safeRemoveItem, safeSetItem } from '../lib/safeStorage';
+import {
+  applyPendingOps,
+  Outbox,
+  rollbackOp,
+  type ExecError,
+  type KeyValueStore,
+  type OutboxExecutor,
+  type OutboxOp,
+  type TxPatch,
+  type TxRow,
+} from '../lib/outbox';
 
 /** Notion 連携が有効なら fire-and-forget で同期。エラーは無視。 */
 async function syncToNotion(transactionId: string): Promise<void> {
@@ -35,7 +47,7 @@ function newId(): string {
 function readLocalStorage(): Transaction[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = safeGetItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -48,7 +60,7 @@ function readLocalStorage(): Transaction[] {
     /* ignore */
   }
   try {
-    const legacy = window.localStorage.getItem(LEGACY_KEY);
+    const legacy = safeGetItem(LEGACY_KEY);
     if (legacy) {
       const parsed = JSON.parse(legacy);
       if (Array.isArray(parsed)) {
@@ -63,13 +75,10 @@ function readLocalStorage(): Transaction[] {
   return [];
 }
 
+/** 失敗（容量不足・プライベートブラウズ）は safeStorage が購読者に通知する。 */
 function writeLocalStorage(transactions: Transaction[]) {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
-  } catch {
-    /* prototype — ignore */
-  }
+  safeSetItem(STORAGE_KEY, JSON.stringify(transactions));
 }
 
 function coerceTransaction(x: unknown): Transaction | null {
@@ -157,7 +166,7 @@ function transactionToRow(
   t: Transaction,
   userId: string,
   householdId: string | null,
-) {
+): TxRow {
   return {
     id: t.id,
     user_id: userId,
@@ -222,6 +231,88 @@ export function shouldPersistLocal(s: {
   return !s.cloudReady && !s.loading && s.loadedFrom === 'local';
 }
 
+export const OUTBOX_KEY_PREFIX = 'worthit.outbox.v1.';
+
+const localKeyValueStore: KeyValueStore = {
+  get: safeGetItem,
+  set: safeSetItem,
+  remove: safeRemoveItem,
+};
+
+function toExecError(e: { message: string; code?: string } | null): ExecError | null {
+  return e ? { message: e.message, code: e.code } : null;
+}
+
+/** Supabase に送る実体。キューからだけ呼ぶ。 */
+function supabaseExecutor(): OutboxExecutor {
+  const sb = supabase!;
+  return {
+    // 端末で振った UUID が主キー。再送しても ON CONFLICT DO NOTHING で二重にならない。
+    upsert: async (rows) =>
+      toExecError(
+        (
+          await sb
+            .from('transactions')
+            .upsert(rows, { onConflict: 'id', ignoreDuplicates: true })
+        ).error,
+      ),
+    update: async (id, patch) =>
+      toExecError((await sb.from('transactions').update(patch).eq('id', id)).error),
+    delete: async (id) =>
+      toExecError((await sb.from('transactions').delete().eq('id', id)).error),
+    deleteAll: async (userId) =>
+      toExecError(
+        (await sb.from('transactions').delete().eq('user_id', userId)).error,
+      ),
+  };
+}
+
+/** 書き込みが拒否されて元に戻した、などの利用者向けのお知らせ。 */
+export interface SyncNotice {
+  id: number;
+  kind: 'rejected' | 'image_failed';
+  /** どの操作だったか。 */
+  op: 'add' | 'update' | 'delete' | 'restore' | 'seed' | 'import' | 'deleteAll' | 'image';
+  /** 対象の記録（あれば）。「外食 ¥1,280」のように表示する。 */
+  tx?: Pick<Transaction, 'category' | 'amount'> | null;
+  /** サーバーの返したエラー（診断用）。 */
+  detail: string;
+}
+
+export interface SyncStatus {
+  /** まだクラウドに届いていない操作の数。 */
+  pending: number;
+  /** 'offline' = 通信できない、'error' = 一時的なサーバーエラーで再送待ち。 */
+  state: 'idle' | 'syncing' | 'offline' | 'error';
+  lastError: string | null;
+  /** キューを端末に保存できていない（閉じると消える）なら true。 */
+  unsaved: boolean;
+}
+
+function noticeFor(op: OutboxOp, detail: string): Omit<SyncNotice, 'id'> {
+  switch (op.kind) {
+    case 'upsert': {
+      const first = op.rows[0];
+      return {
+        kind: 'rejected',
+        op: op.reason,
+        tx: first ? { category: first.category, amount: first.amount } : null,
+        detail,
+      };
+    }
+    case 'update':
+      return { kind: 'rejected', op: 'update', tx: op.prev, detail };
+    case 'delete':
+      return { kind: 'rejected', op: 'delete', tx: op.prev, detail };
+    case 'deleteAll':
+      return { kind: 'rejected', op: 'deleteAll', tx: null, detail };
+  }
+}
+
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export interface UseTransactionsState {
   transactions: Transaction[];
   totals: { income: number; expense: number; net: number };
@@ -238,12 +329,27 @@ export interface UseTransactionsState {
   seed: () => void;
   /** 初回ロード中は true (cloud のみ)。 */
   loading: boolean;
-  /** クラウド同期で起きた直近エラー (null = OK)。 */
+  /** クラウドからの読み込みで起きた直近エラー (null = OK)。 */
   error: string | null;
+  /** クラウドへの送信状況。 */
+  sync: SyncStatus;
+  /** いますぐ送信を試す。 */
+  retrySync: () => void;
+  /** 書き込みが拒否されて元に戻したお知らせ。 */
+  notices: SyncNotice[];
+  dismissNotice: (id: number) => void;
   /** ローカル → クラウド移行候補があれば返す。なければ null。 */
   migrationCandidate: Transaction[] | null;
   acceptMigration: () => Promise<void>;
   dismissMigration: () => void;
+}
+
+/** ログイン中の設定。イベントハンドラから最新値を読むため ref に持つ。 */
+interface Ctx {
+  cloudReady: boolean;
+  userId: string | null;
+  householdId: string | null;
+  outbox: Outbox | null;
 }
 
 export function useTransactions(): UseTransactionsState {
@@ -258,23 +364,194 @@ export function useTransactions(): UseTransactionsState {
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
     cloudReady ? [] : readLocalStorage(),
   );
+  /** 最新の一覧。続けて操作したときに古い state から計算しないよう、すべての更新はここを通す。 */
+  const txRef = useRef<Transaction[]>(transactions);
   /** いまの transactions がどこから読んだものか。保存先を取り違えないために使う。 */
   const [loadedFrom, setLoadedFrom] = useState<'local' | 'cloud' | null>(
     cloudReady ? null : 'local',
   );
   const [loading, setLoading] = useState<boolean>(cloudReady);
   const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const loadFailedRef = useRef(false);
   const [migrationCandidate, setMigrationCandidate] = useState<
     Transaction[] | null
   >(null);
+  const [sync, setSync] = useState<SyncStatus>({
+    pending: 0,
+    state: 'idle',
+    lastError: null,
+    unsaved: false,
+  });
+  const [notices, setNotices] = useState<SyncNotice[]>([]);
+  const noticeSeq = useRef(0);
+  /** オフライン中に追加したレシート画像（記録が届いたら送る。メモリだけに持つ）。 */
+  const pendingImages = useRef(new Map<string, Blob>());
 
-  // 直近の cloudReady を保持。effect の sync で stale closure を避ける
-  const cloudReadyRef = useRef(cloudReady);
-  cloudReadyRef.current = cloudReady;
-  const userIdRef = useRef<string | null>(userId);
-  userIdRef.current = userId;
-  const householdIdRef = useRef<string | null>(currentHouseholdId);
-  householdIdRef.current = currentHouseholdId;
+  const outbox = useMemo(
+    () =>
+      cloudReady && userId
+        ? new Outbox(`${OUTBOX_KEY_PREFIX}${userId}`, localKeyValueStore)
+        : null,
+    [cloudReady, userId],
+  );
+
+  const ctxRef = useRef<Ctx>({
+    cloudReady,
+    userId,
+    householdId: currentHouseholdId,
+    outbox,
+  });
+  useEffect(() => {
+    ctxRef.current = {
+      cloudReady,
+      userId,
+      householdId: currentHouseholdId,
+      outbox,
+    };
+  }, [cloudReady, userId, currentHouseholdId, outbox]);
+
+  const commit = useCallback((fn: (prev: Transaction[]) => Transaction[]) => {
+    const next = fn(txRef.current);
+    txRef.current = next;
+    setTransactions(next);
+    return next;
+  }, []);
+
+  const pushNotice = useCallback((n: Omit<SyncNotice, 'id'>) => {
+    noticeSeq.current += 1;
+    const id = noticeSeq.current;
+    setNotices((prev) => [...prev.slice(-4), { ...n, id }]);
+  }, []);
+
+  const refreshSyncCount = useCallback((box: Outbox | null) => {
+    setSync((s) => ({
+      ...s,
+      pending: box?.size ?? 0,
+      unsaved: box ? !box.persisted : false,
+    }));
+  }, []);
+
+  // --- 送信キュー ---
+
+  const flushingRef = useRef(false);
+  const flush = useCallback(async () => {
+    const { outbox: box, cloudReady: ready } = ctxRef.current;
+    if (!box || !ready || !supabase) return;
+    if (box.size === 0) {
+      refreshSyncCount(box);
+      return;
+    }
+    if (isOffline()) {
+      setSync((s) => ({ ...s, pending: box.size, state: 'offline', unsaved: !box.persisted }));
+      return;
+    }
+    if (flushingRef.current) return;
+    flushingRef.current = true;
+    setSync((s) => ({ ...s, state: 'syncing' }));
+    const exec = supabaseExecutor();
+    let result: Awaited<ReturnType<Outbox['flush']>> | null = null;
+    try {
+      // flush 中に積まれた操作も続けて送る
+      for (let i = 0; i < 5; i++) {
+        result = await box.flush(exec, {
+          onApplied: (op) => {
+            if (op.kind === 'upsert' && op.reason === 'add') {
+              for (const row of op.rows) {
+                const blob = pendingImages.current.get(row.id);
+                if (blob) {
+                  pendingImages.current.delete(row.id);
+                  void uploadReceipt(row.user_id, row.id, blob)
+                    .then((path) => {
+                      commit((prev) =>
+                        prev.map((t) => (t.id === row.id ? { ...t, imagePath: path } : t)),
+                      );
+                      box.enqueue({
+                        kind: 'update',
+                        id: row.id,
+                        patch: { image_path: path },
+                        prev: null,
+                      });
+                      void flushRef.current();
+                    })
+                    .catch((uploadErr) => {
+                      pushNotice({
+                        kind: 'image_failed',
+                        op: 'image',
+                        tx: { category: row.category, amount: row.amount },
+                        detail:
+                          uploadErr instanceof Error ? uploadErr.message : String(uploadErr),
+                      });
+                    });
+                }
+                void syncToNotion(row.id);
+              }
+            }
+            if (op.kind === 'delete' && op.prev?.imagePath) {
+              void deleteReceipt(op.prev.imagePath);
+            }
+          },
+          onRejected: (op, err) => {
+            commit((prev) => rollbackOp(prev, op));
+            pushNotice(noticeFor(op, err.message));
+            if (op.kind === 'deleteAll') setReloadNonce((n) => n + 1);
+          },
+        });
+        if (result.status !== 'done' || box.size === 0) break;
+      }
+    } finally {
+      flushingRef.current = false;
+    }
+    const stalled = result?.status === 'stalled';
+    setSync({
+      pending: box.size,
+      unsaved: !box.persisted,
+      state: !stalled
+        ? 'idle'
+        : isOffline() || !result?.error?.code
+          ? 'offline'
+          : 'error',
+      lastError: stalled ? (result?.error?.message ?? null) : null,
+    });
+  }, [commit, pushNotice, refreshSyncCount]);
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
+
+  const enqueue = useCallback(
+    (op: Parameters<Outbox['enqueue']>[0]) => {
+      const box = ctxRef.current.outbox;
+      if (!box) return;
+      box.enqueue(op);
+      refreshSyncCount(box);
+      void flushRef.current();
+    },
+    [refreshSyncCount],
+  );
+
+  // 接続が戻った・画面に戻ってきた・定期的に、送れていないものを送る
+  useEffect(() => {
+    if (!outbox) return;
+    const onOnline = () => {
+      void flushRef.current();
+      // オフラインで起動して読み込みに失敗していたら読み直す
+      if (loadFailedRef.current) setReloadNonce((n) => n + 1);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void flushRef.current();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(() => {
+      if (outbox.size > 0) void flushRef.current();
+    }, 30_000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
+  }, [outbox]);
 
   // 初期ロード
   useEffect(() => {
@@ -296,27 +573,35 @@ export function useTransactions(): UseTransactionsState {
         }
         const { data, error: e } = await query;
         if (cancelled) return;
+        // まだ送れていない操作を重ねる（オフライン中の記録を画面から消さない）
+        const pendingOps = outbox?.list() ?? [];
         if (e) {
+          loadFailedRef.current = true;
           setError(e.message);
+          commit(() => applyPendingOps([], pendingOps, currentHouseholdId));
+          setLoadedFrom('cloud');
           setLoading(false);
+          refreshSyncCount(outbox);
           return;
         }
+        loadFailedRef.current = false;
         const cloudTx = (data ?? []).map(rowToTransaction);
-        setTransactions(cloudTx);
+        commit(() => applyPendingOps(cloudTx, pendingOps, currentHouseholdId));
         setLoadedFrom('cloud');
         setLoading(false);
         setError(null);
+        refreshSyncCount(outbox);
+        void flushRef.current();
 
         // 移行判定: クラウドが空 & ローカルに記録あり & 未移行
         const migrated =
-          typeof window !== 'undefined' &&
-          window.localStorage.getItem(`${MIGRATION_DONE_KEY}.${userId}`) === '1';
+          safeGetItem(`${MIGRATION_DONE_KEY}.${userId}`) === '1';
         if (!migrated && cloudTx.length === 0) {
           const local = readLocalStorage();
           if (local.length > 0) setMigrationCandidate(local);
         }
       } else {
-        setTransactions(readLocalStorage());
+        commit(() => readLocalStorage());
         setLoadedFrom('local');
         setLoading(false);
       }
@@ -326,7 +611,7 @@ export function useTransactions(): UseTransactionsState {
     return () => {
       cancelled = true;
     };
-  }, [cloudReady, userId, currentHouseholdId]);
+  }, [cloudReady, userId, currentHouseholdId, outbox, commit, refreshSyncCount, reloadNonce]);
 
   // LocalStorage への保存（cloud モードでは行わない）
   useEffect(() => {
@@ -350,188 +635,117 @@ export function useTransactions(): UseTransactionsState {
           input.type === 'expense' ? (input.satisfaction ?? 'neutral') : 'neutral',
         imagePath: null,
       };
-      setTransactions((prev) =>
-        [next, ...prev].sort((a, b) => b.date - a.date),
-      );
+      const { cloudReady: ready, userId: uid, householdId } = ctxRef.current;
+      if (ready && uid) next.householdId = householdId;
+      commit((prev) => [next, ...prev].sort((a, b) => b.date - a.date));
 
-      // 画像なし or cloud 無効ならここで完了
-      const userIdNow = userIdRef.current;
-      const imageBlob = input.imageBlob ?? null;
-      if (!cloudReadyRef.current || !supabase || !userIdNow) {
-        return next;
-      }
-
-      // 1) まずトランザクション本体を挿入 (現在の scope に従う)
-      const householdIdNow = householdIdRef.current;
-      void supabase
-        .from('transactions')
-        .insert(transactionToRow(next, userIdNow, householdIdNow))
-        .then(async ({ error: e }) => {
-          if (e) {
-            setError(e.message);
-            return;
-          }
-          // 2) 画像があればアップロード → image_path を更新
-          if (imageBlob) {
-            try {
-              const path = await uploadReceipt(userIdNow, next.id, imageBlob);
-              setTransactions((prev) =>
-                prev.map((t) =>
-                  t.id === next.id ? { ...t, imagePath: path } : t,
-                ),
-              );
-              await supabase!
-                .from('transactions')
-                .update({ image_path: path })
-                .eq('id', next.id);
-            } catch (uploadErr) {
-              setError(
-                uploadErr instanceof Error ? uploadErr.message : String(uploadErr),
-              );
-            }
-          }
-          // 3) Notion sync (fire-and-forget)
-          void syncToNotion(next.id);
-        });
+      if (!ready || !supabase || !uid) return next;
+      if (input.imageBlob) pendingImages.current.set(next.id, input.imageBlob);
+      enqueue({
+        kind: 'upsert',
+        reason: 'add',
+        rows: [transactionToRow(next, uid, householdId)],
+      });
       return next;
     },
-    [],
+    [commit, enqueue],
   );
 
-  const update = useCallback((id: string, patch: UpdateInput) => {
-    setTransactions((prev) =>
-      prev
-        .map((t) => (t.id === id ? applyUpdate(t, patch) : t))
-        .sort((a, b) => b.date - a.date),
-    );
-    if (cloudReadyRef.current && supabase) {
+  const update = useCallback(
+    (id: string, patch: UpdateInput) => {
+      const prev = txRef.current.find((t) => t.id === id) ?? null;
+      commit((list) =>
+        list
+          .map((t) => (t.id === id ? applyUpdate(t, patch) : t))
+          .sort((a, b) => b.date - a.date),
+      );
+      if (!ctxRef.current.cloudReady || !supabase) return;
       // クラウドへは編集対象の列だけを送る（満足度は収入に変えた時だけ未評価に戻す）
       const row = applyUpdate(
         { id, satisfaction: 'neutral', type: 'expense', amount: 0, category: '', memo: '', date: 0 },
         patch,
       );
-      void supabase
-        .from('transactions')
-        .update({
-          type: row.type,
-          amount: row.amount,
-          category: row.category,
-          memo: row.memo,
-          date: new Date(row.date).toISOString(),
-          ...(row.type === 'income' ? { satisfaction: 'neutral' } : {}),
-        })
-        .eq('id', id)
-        .then(({ error: e }) => {
-          if (e) setError(e.message);
-        });
-    }
-  }, []);
+      const cloudPatch: TxPatch = {
+        type: row.type,
+        amount: row.amount,
+        category: row.category,
+        memo: row.memo,
+        date: new Date(row.date).toISOString(),
+        ...(row.type === 'income' ? { satisfaction: 'neutral' as const } : {}),
+      };
+      enqueue({ kind: 'update', id, patch: cloudPatch, prev });
+    },
+    [commit, enqueue],
+  );
 
-  const restore = useCallback((tx: Transaction) => {
-    const userIdNow = userIdRef.current;
-    const cloud = cloudReadyRef.current && !!supabase && !!userIdNow;
-    // クラウドでは削除時にレシート画像も消しているので、画像パスは戻さない
-    const restored: Transaction = cloud ? { ...tx, imagePath: null } : tx;
-    setTransactions((prev) =>
-      prev.some((t) => t.id === restored.id)
-        ? prev
-        : [restored, ...prev].sort((a, b) => b.date - a.date),
-    );
-    if (cloud && supabase && userIdNow) {
-      void supabase
-        .from('transactions')
-        .insert(
-          transactionToRow(
-            restored,
-            userIdNow,
-            tx.householdId ?? householdIdRef.current,
-          ),
-        )
-        .then(({ error: e }) => {
-          if (e) setError(e.message);
-        });
-    }
-  }, []);
-
-  const remove = useCallback((id: string) => {
-    // 既存の image_path をローカル state から拾って Storage 削除
-    let imagePath: string | null = null;
-    setTransactions((prev) => {
-      const target = prev.find((t) => t.id === id);
-      if (target?.imagePath) imagePath = target.imagePath;
-      return prev.filter((t) => t.id !== id);
-    });
-    if (cloudReadyRef.current && supabase) {
-      void supabase
-        .from('transactions')
-        .delete()
-        .eq('id', id)
-        .then(({ error: e }) => {
-          if (e) setError(e.message);
-        });
-      if (imagePath) {
-        void deleteReceipt(imagePath);
-      }
-    }
-  }, []);
-
-  const setSatisfaction = useCallback(
-    (id: string, value: Satisfaction) => {
-      setTransactions((prev) =>
-        prev.map((t) =>
-          t.id === id && t.type === 'expense'
-            ? { ...t, satisfaction: value }
-            : t,
-        ),
+  const restore = useCallback(
+    (tx: Transaction) => {
+      const { cloudReady: ready, userId: uid, householdId } = ctxRef.current;
+      const cloud = ready && !!supabase && !!uid;
+      // クラウドでは削除時にレシート画像も消しているので、画像パスは戻さない
+      const restored: Transaction = cloud ? { ...tx, imagePath: null } : tx;
+      commit((prev) =>
+        prev.some((t) => t.id === restored.id)
+          ? prev
+          : [restored, ...prev].sort((a, b) => b.date - a.date),
       );
-      if (cloudReadyRef.current && supabase) {
-        void supabase
-          .from('transactions')
-          .update({ satisfaction: value })
-          .eq('id', id)
-          .then(({ error: e }) => {
-            if (e) setError(e.message);
-          });
+      if (cloud && uid) {
+        enqueue({
+          kind: 'upsert',
+          reason: 'restore',
+          rows: [transactionToRow(restored, uid, tx.householdId ?? householdId)],
+        });
       }
     },
-    [],
+    [commit, enqueue],
+  );
+
+  const remove = useCallback(
+    (id: string) => {
+      const prev = txRef.current.find((t) => t.id === id) ?? null;
+      commit((list) => list.filter((t) => t.id !== id));
+      pendingImages.current.delete(id);
+      if (ctxRef.current.cloudReady && supabase) {
+        // レシート画像は削除がサーバーに届いてから消す（拒否されたら画像も残す）
+        enqueue({ kind: 'delete', id, prev });
+      }
+    },
+    [commit, enqueue],
+  );
+
+  const writeSatisfaction = useCallback(
+    (id: string, compute: (current: Satisfaction) => Satisfaction) => {
+      const prev = txRef.current.find((t) => t.id === id);
+      if (!prev || prev.type !== 'expense') return;
+      const value = compute(prev.satisfaction);
+      commit((list) =>
+        list.map((t) => (t.id === id ? { ...t, satisfaction: value } : t)),
+      );
+      if (ctxRef.current.cloudReady && supabase) {
+        enqueue({ kind: 'update', id, patch: { satisfaction: value }, prev });
+      }
+    },
+    [commit, enqueue],
+  );
+
+  const setSatisfaction = useCallback(
+    (id: string, value: Satisfaction) => writeSatisfaction(id, () => value),
+    [writeSatisfaction],
   );
 
   const cycleSatisfaction = useCallback(
-    (id: string, target: 'good' | 'bad') => {
-      let nextValue: Satisfaction = target;
-      setTransactions((prev) =>
-        prev.map((t) => {
-          if (t.id !== id || t.type !== 'expense') return t;
-          nextValue = t.satisfaction === target ? 'neutral' : target;
-          return { ...t, satisfaction: nextValue };
-        }),
-      );
-      if (cloudReadyRef.current && supabase) {
-        void supabase
-          .from('transactions')
-          .update({ satisfaction: nextValue })
-          .eq('id', id)
-          .then(({ error: e }) => {
-            if (e) setError(e.message);
-          });
-      }
-    },
-    [],
+    (id: string, target: 'good' | 'bad') =>
+      writeSatisfaction(id, (cur) => (cur === target ? 'neutral' : target)),
+    [writeSatisfaction],
   );
 
   const reset = useCallback(() => {
-    setTransactions([]);
-    if (cloudReadyRef.current && supabase && userIdRef.current) {
-      void supabase
-        .from('transactions')
-        .delete()
-        .eq('user_id', userIdRef.current)
-        .then(({ error: e }) => {
-          if (e) setError(e.message);
-        });
+    commit(() => []);
+    const { cloudReady: ready, userId: uid } = ctxRef.current;
+    if (ready && supabase && uid) {
+      enqueue({ kind: 'deleteAll', userId: uid });
     }
-  }, []);
+  }, [commit, enqueue]);
 
   const seed = useCallback(() => {
     const now = Date.now();
@@ -620,51 +834,51 @@ export function useTransactions(): UseTransactionsState {
       },
     ];
     const sorted = sample.sort((a, b) => b.date - a.date);
-    setTransactions(sorted);
-    if (cloudReadyRef.current && supabase && userIdRef.current) {
-      const userIdNow = userIdRef.current;
-      const householdIdNow = householdIdRef.current;
-      void supabase
-        .from('transactions')
-        .insert(
-          sorted.map((t) => transactionToRow(t, userIdNow, householdIdNow)),
-        )
-        .then(({ error: e }) => {
-          if (e) setError(e.message);
-        });
+    commit(() => sorted);
+    const { cloudReady: ready, userId: uid, householdId } = ctxRef.current;
+    if (ready && supabase && uid) {
+      enqueue({
+        kind: 'upsert',
+        reason: 'seed',
+        rows: sorted.map((t) => transactionToRow(t, uid, householdId)),
+      });
     }
-  }, []);
+  }, [commit, enqueue]);
 
   // --- Migration ---
 
   const acceptMigration = useCallback(async () => {
-    if (!migrationCandidate || !supabase || !userIdRef.current) return;
-    const userIdNow = userIdRef.current;
-    // 移行データは個人スコープに置く (household_id=null)
+    const uid = ctxRef.current.userId;
+    if (!migrationCandidate || !supabase || !uid) return;
+    // 移行データは個人スコープに置く (household_id=null)。
+    // 途中で失敗して押し直しても二重にならないよう、id で重複を無視する。
     const { error: e } = await supabase
       .from('transactions')
-      .insert(migrationCandidate.map((t) => transactionToRow(t, userIdNow, null)));
+      .upsert(
+        migrationCandidate.map((t) => transactionToRow(t, uid, null)),
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
     if (e) {
       setError(e.message);
       return;
     }
-    setTransactions(
-      migrationCandidate.slice().sort((a, b) => b.date - a.date),
-    );
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(`${MIGRATION_DONE_KEY}.${userIdNow}`, '1');
-    }
+    commit(() => migrationCandidate.slice().sort((a, b) => b.date - a.date));
+    safeSetItem(`${MIGRATION_DONE_KEY}.${uid}`, '1');
     setMigrationCandidate(null);
-  }, [migrationCandidate]);
+  }, [migrationCandidate, commit]);
 
   const dismissMigration = useCallback(() => {
-    if (typeof window !== 'undefined' && userIdRef.current) {
-      window.localStorage.setItem(
-        `${MIGRATION_DONE_KEY}.${userIdRef.current}`,
-        '1',
-      );
-    }
+    const uid = ctxRef.current.userId;
+    if (uid) safeSetItem(`${MIGRATION_DONE_KEY}.${uid}`, '1');
     setMigrationCandidate(null);
+  }, []);
+
+  const retrySync = useCallback(() => {
+    void flushRef.current();
+  }, []);
+
+  const dismissNotice = useCallback((id: number) => {
+    setNotices((prev) => prev.filter((n) => n.id !== id));
   }, []);
 
   const totals = useMemo(() => {
@@ -690,6 +904,10 @@ export function useTransactions(): UseTransactionsState {
     seed,
     loading,
     error,
+    sync,
+    retrySync,
+    notices,
+    dismissNotice,
     migrationCandidate,
     acceptMigration,
     dismissMigration,

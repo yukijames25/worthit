@@ -317,6 +317,22 @@ export interface Strings {
   import_skipped: string;
   import_guessNote: string;
   import_failed: string;
+
+  // 送信キュー・保存失敗の通知
+  sync_offline_pending: string;
+  sync_error_pending: string;
+  sync_syncing: string;
+  sync_retry: string;
+  sync_unsaved: string;
+  sync_rejected_add: string;
+  sync_rejected_update: string;
+  sync_rejected_delete: string;
+  sync_rejected_deleteAll: string;
+  sync_image_failed: string;
+  sync_detail: string;
+  storage_failed_quota: string;
+  storage_failed_unavailable: string;
+  dismiss: string;
 }
 
 const ja: Strings = {
@@ -627,6 +643,22 @@ const ja: Strings = {
   import_guessNote:
     'カテゴリは店名から推測しています。「未分類」になった記録は、取り込んだあとでタップして直せます。',
   import_failed: 'CSVを読み取れませんでした: {reason}',
+
+  // 送信キュー・保存失敗の通知
+  sync_offline_pending: 'オフラインです。{n} 件を送信待ち。接続が戻ると自動で送ります。',
+  sync_error_pending: '{n} 件をまだクラウドに送れていません。自動で再送します。',
+  sync_syncing: '送信中…（{n} 件）',
+  sync_retry: '今すぐ再送',
+  sync_unsaved: '送信待ちの記録をこの端末に保存できていません。アプリを閉じる前に接続を確認してください。',
+  sync_rejected_add: '「{label}」をクラウドに保存できなかったため、記録を取り消しました。お手数ですが入力し直してください。',
+  sync_rejected_update: '「{label}」の変更を保存できなかったため、元に戻しました。',
+  sync_rejected_delete: '「{label}」を削除できなかったため、元に戻しました。',
+  sync_rejected_deleteAll: '全削除を完了できませんでした。最新の状態を読み込み直します。',
+  sync_image_failed: '「{label}」のレシート画像を送れませんでした。記録そのものは保存されています。',
+  sync_detail: '理由',
+  storage_failed_quota: '端末の保存容量がいっぱいで、記録を保存できませんでした。設定の「CSVエクスポート」でバックアップし、不要なデータを消してください。',
+  storage_failed_unavailable: 'この端末に記録を保存できません（プライベートブラウズ、またはサイトデータのブロック）。アプリを閉じると記録が消えます。',
+  dismiss: '閉じる',
 };
 
 const en: Strings = {
@@ -941,6 +973,22 @@ const en: Strings = {
   import_guessNote:
     'Categories are guessed from the shop name. Tap an “未分類” entry after importing to fix it.',
   import_failed: 'Could not read the CSV: {reason}',
+
+  // 送信キュー・保存失敗の通知
+  sync_offline_pending: 'You\'re offline. {n} change(s) waiting — they\'ll sync when you reconnect.',
+  sync_error_pending: '{n} change(s) not synced yet. Retrying automatically.',
+  sync_syncing: 'Syncing… ({n})',
+  sync_retry: 'Retry now',
+  sync_unsaved: 'Pending changes could not be saved on this device. Reconnect before closing the app.',
+  sync_rejected_add: '"{label}" was rejected by the server, so it was removed. Please enter it again.',
+  sync_rejected_update: 'Couldn\'t save changes to "{label}", so they were reverted.',
+  sync_rejected_delete: 'Couldn\'t delete "{label}", so it was restored.',
+  sync_rejected_deleteAll: 'Couldn\'t delete all records. Reloading the latest data.',
+  sync_image_failed: 'Couldn\'t upload the receipt for "{label}". The record itself is saved.',
+  sync_detail: 'Reason',
+  storage_failed_quota: 'This device is out of storage, so your records couldn\'t be saved. Export a CSV backup from Settings and free up space.',
+  storage_failed_unavailable: 'Records can\'t be saved on this device (private browsing or blocked site data). They\'ll be lost when you close the app.',
+  dismiss: 'Dismiss',
 };
 
 export const TRANSLATIONS: Record<Locale, Strings> = { ja, en };

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TxType } from '../types';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { safeSetItem } from '../lib/safeStorage';
 
 const LOCAL_STORAGE_KEY = 'worthit.recurringRules';
 const LAST_RUN_TS_KEY = 'worthit.recurring.lastCheck';
@@ -79,11 +80,7 @@ function readLocal(): RecurringRule[] {
 
 function writeLocal(rules: RecurringRule[]) {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(rules));
-  } catch {
-    /* ignore */
-  }
+  safeSetItem(LOCAL_STORAGE_KEY, JSON.stringify(rules));
 }
 
 function isRule(x: unknown): x is RecurringRule {

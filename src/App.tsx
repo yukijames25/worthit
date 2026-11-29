@@ -7,6 +7,7 @@ import { InputSheet } from './components/InputSheet';
 import { LoginScreen } from './components/LoginScreen';
 import { MigrationPrompt } from './components/MigrationPrompt';
 import { UpdateBanner } from './components/UpdateBanner';
+import { SyncStatusBar } from './components/SyncStatusBar';
 import { HouseholdSwitcher } from './components/HouseholdSwitcher';
 import { InviteAcceptPrompt } from './components/InviteAcceptPrompt';
 import { generatePdfFromNode } from './utils/pdfReport';
@@ -199,6 +200,10 @@ function Shell() {
     dismissMigration,
     loading: txLoading,
     error: txError,
+    sync,
+    retrySync,
+    notices: syncNotices,
+    dismissNotice,
   } = useTransactions();
   const { budget, setBudget, perCategory, setCategoryBudget } = useBudget();
   const { customsMap, expensePresets } = useCategories();
@@ -210,6 +215,17 @@ function Shell() {
     if (migrationCandidate !== null) return; // 移行プロンプト表示中は走らせない
     void recurring.applyDue(add);
   }, [txLoading, recurring.loading, migrationCandidate, recurring, add]);
+
+  // 送信待ちの記録を端末にも保存できていないときは、閉じる前にブラウザの確認を出す
+  useEffect(() => {
+    if (!(sync.pending > 0 && sync.unsaved)) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [sync.pending, sync.unsaved]);
 
   // トーストは 5 秒で自動的に消す
   useEffect(() => {
@@ -275,6 +291,13 @@ function Shell() {
               <BrandBadge />
             </div>
           }
+        />
+
+        <SyncStatusBar
+          sync={sync}
+          notices={syncNotices}
+          onRetry={retrySync}
+          onDismissNotice={dismissNotice}
         />
 
         <main className="flex-1 overflow-y-auto app-scroll">

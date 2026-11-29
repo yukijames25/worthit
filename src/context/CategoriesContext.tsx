@@ -15,6 +15,7 @@ import {
 } from '../utils/categories';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
+import { safeSetItem } from '../lib/safeStorage';
 
 const STORAGE_KEY = 'worthit.userCategories';
 
@@ -62,11 +63,7 @@ function readLocal(): CategoryMeta[] {
 
 function writeLocal(list: CategoryMeta[]) {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
+  safeSetItem(STORAGE_KEY, JSON.stringify(list));
 }
 
 function isCategoryMeta(x: unknown): x is CategoryMeta {
