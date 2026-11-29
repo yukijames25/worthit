@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Crown, Sparkles, X } from 'lucide-react';
 import { startCheckout } from '../../lib/billing';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../i18n/useTranslation';
 
 interface Props {
   open: boolean;
@@ -20,6 +21,7 @@ const PRO_FEATURES = [
 
 export function UpgradeSheet({ open, onClose, feature }: Props) {
   const { mode } = useAuth();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -150,6 +152,21 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
 
           <p className="mt-3 text-center text-[0.6875rem] text-ink-400 dark:text-night-400 leading-relaxed">
             決済は Stripe を経由します。クレジットカード情報を worthit が保持することはありません。
+          </p>
+          <p className="mt-2 text-center text-[0.6875rem] text-ink-500 dark:text-night-300 leading-relaxed">
+            {t.upgrade_legalNote.split(/(\{terms\}|\{tokushoho\})/).map((piece, i) =>
+              piece === '{terms}' ? (
+                <a key={i} href="/legal/terms.html" target="_blank" rel="noopener" className="underline underline-offset-2">
+                  {t.legal_terms}
+                </a>
+              ) : piece === '{tokushoho}' ? (
+                <a key={i} href="/legal/tokushoho.html" target="_blank" rel="noopener" className="underline underline-offset-2">
+                  {t.legal_tokushoho}
+                </a>
+              ) : (
+                <span key={i}>{piece}</span>
+              ),
+            )}
           </p>
         </div>
       </div>

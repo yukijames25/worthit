@@ -345,6 +345,9 @@ export interface Strings {
   crash_title: string;
   crash_body: string;
   crash_reload: string;
+
+  // 購入前の確認・法務リンク
+  upgrade_legalNote: string;
 }
 
 const ja: Strings = {
@@ -683,6 +686,9 @@ const ja: Strings = {
   crash_title: '問題が発生しました',
   crash_body: '画面を表示できませんでした。記録は端末またはクラウドに残っています。再読み込みしても直らない場合は、診断情報をコピーして報告してください。',
   crash_reload: '再読み込み',
+
+  // 購入前の確認・法務リンク
+  upgrade_legalNote: '月額の自動更新です。購入すると {terms} に同意したものとみなします。料金・解約・返金は {tokushoho} をご確認ください。',
 };
 
 const en: Strings = {
@@ -1025,6 +1031,9 @@ const en: Strings = {
   crash_title: 'Something went wrong',
   crash_body: 'The screen couldn\'t be shown. Your records are still saved. If reloading doesn\'t help, copy the diagnostics and report the issue.',
   crash_reload: 'Reload',
+
+  // 購入前の確認・法務リンク
+  upgrade_legalNote: 'This is a monthly auto-renewing subscription. By purchasing you agree to the {terms}. See the {tokushoho} for price, cancellation and refunds.',
 };
 
 export const TRANSLATIONS: Record<Locale, Strings> = { ja, en };

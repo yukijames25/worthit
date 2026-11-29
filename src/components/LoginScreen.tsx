@@ -77,6 +77,18 @@ export function LoginScreen() {
           <Sparkles size={11} className="inline mb-0.5 mx-0.5" />
           {t.login_footnote_local}
         </p>
+
+        <nav
+          aria-label={t.settings_about}
+          className="mt-3 flex flex-wrap justify-center gap-x-4 text-[0.6875rem] text-ink-400 dark:text-night-400"
+        >
+          <a className="min-h-11 inline-flex items-center underline underline-offset-2" href="/legal/terms.html" target="_blank" rel="noopener">
+            {t.legal_terms}
+          </a>
+          <a className="min-h-11 inline-flex items-center underline underline-offset-2" href="/legal/privacy.html" target="_blank" rel="noopener">
+            {t.legal_privacy}
+          </a>
+        </nav>
       </div>
     </div>
   );
