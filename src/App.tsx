@@ -11,6 +11,7 @@ import { HouseholdSwitcher } from './components/HouseholdSwitcher';
 import { InviteAcceptPrompt } from './components/InviteAcceptPrompt';
 import { generatePdfFromNode } from './utils/pdfReport';
 import { toDateKey } from './utils/format';
+import { PAYSLIP_MEMO } from './utils/payslip';
 import { countImagesThisMonth } from './utils/image';
 import { useTransactions } from './hooks/useTransactions';
 import { useAuth } from './context/AuthContext';
@@ -73,6 +74,11 @@ const UpgradeSheet = lazy(() =>
 const ImageLightbox = lazy(() =>
   import('./components/ImageLightbox').then((m) => ({
     default: m.ImageLightbox,
+  })),
+);
+const PayslipCheckSheet = lazy(() =>
+  import('./components/PayslipCheckSheet').then((m) => ({
+    default: m.PayslipCheckSheet,
   })),
 );
 const PdfReportTemplate = lazy(() =>
@@ -174,6 +180,7 @@ function Shell() {
   const [householdMgrOpen, setHouseholdMgrOpen] = useState(false);
   const [notionOpen, setNotionOpen] = useState(false);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
+  const [payslipOpen, setPayslipOpen] = useState(false);
   const pdfTemplateRef = useRef<HTMLDivElement>(null);
   const subscription = useSubscription();
   const { user } = useAuth();
@@ -304,6 +311,7 @@ function Shell() {
                 }}
                 isPro={subscription.isPro}
                 onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
+                onOpenPayslip={() => setPayslipOpen(true)}
                 recurringRules={recurring.rules}
                 onJumpToRecurring={() => {
                   // Pro 限定の遷移: 定期取引マネージャを開く
@@ -359,6 +367,7 @@ function Shell() {
                 onOpenHousehold={() => setHouseholdMgrOpen(true)}
                 onOpenNotion={() => setNotionOpen(true)}
                 onOpenAiCoach={() => setAiCoachOpen(true)}
+                onOpenPayslip={() => setPayslipOpen(true)}
                 pdfGenerating={pdfJob !== null}
                 onGeneratePdf={async () => {
                   if (!subscription.isPro) {
@@ -513,6 +522,33 @@ function Shell() {
             result={result}
             isPro={subscription.isPro}
             onUpgrade={(feature) => setUpgradeOpen({ open: true, feature })}
+          />
+        )}
+
+        {payslipOpen && (
+          <PayslipCheckSheet
+            onClose={() => setPayslipOpen(false)}
+            transactions={transactions}
+            onRecordIncome={(amount, date) => {
+              const created = add({
+                type: 'income',
+                amount,
+                category: '給料',
+                memo: PAYSLIP_MEMO,
+                date,
+              });
+              showToast(t.toast_added, () => remove(created.id));
+            }}
+            onUpdateIncome={(tx, amount) => {
+              update(tx.id, {
+                type: tx.type,
+                amount,
+                category: tx.category,
+                memo: tx.memo,
+                date: tx.date,
+              });
+              showToast(t.toast_updated);
+            }}
           />
         )}
 

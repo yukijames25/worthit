@@ -1,0 +1,2 @@
+# kyuyo-check からのコピーはバイト単位でそのまま保つ（vendor.test.ts が SHA-256 を確かめる）
+core/*.js -text

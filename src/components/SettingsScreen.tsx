@@ -7,6 +7,7 @@ import {
   CloudOff,
   Crown,
   Download,
+  FileCheck2,
   FileText,
   Lock,
   LogIn,
@@ -63,6 +64,7 @@ interface Props {
   onOpenHousehold: () => void;
   onOpenNotion: () => void;
   onOpenAiCoach: () => void;
+  onOpenPayslip: () => void;
 }
 
 const FONT_SAMPLE_SIZE: Record<FontScale, string> = {
@@ -92,6 +94,7 @@ export function SettingsScreen({
   onOpenHousehold,
   onOpenNotion,
   onOpenAiCoach,
+  onOpenPayslip,
 }: Props) {
   const { theme, fontScale, locale, setTheme, setFontScale, setLocale } =
     useSettings();
@@ -276,6 +279,26 @@ export function SettingsScreen({
               {isPro
                 ? '外食・趣味など、カテゴリごとに月の上限を設定'
                 : 'カテゴリごとに上限を設定 (Pro 限定)'}
+            </div>
+          </div>
+          <ChevronRight
+            size={16}
+            className="text-ink-400 dark:text-night-400 shrink-0"
+          />
+        </button>
+        <button
+          type="button"
+          onClick={onOpenPayslip}
+          data-payslip-entry
+          className="tap-shrink mt-2 w-full rounded-2xl bg-ink-50 dark:bg-night-700/50 p-3.5 flex items-center gap-3"
+        >
+          <div className="size-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white shadow-ios shrink-0">
+            <FileCheck2 size={16} />
+          </div>
+          <div className="flex-1 text-left min-w-0">
+            <div className="text-[0.875rem] font-semibold">給与明細チェック</div>
+            <div className="text-[0.6875rem] text-ink-500 dark:text-night-300">
+              明細の数字を公開の料率と突き合わせる（端末内で計算・保存なし）
             </div>
           </div>
           <ChevronRight

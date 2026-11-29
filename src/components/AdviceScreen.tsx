@@ -15,6 +15,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  FileCheck2,
   Lightbulb,
   ShieldAlert,
   Sparkles,
@@ -32,7 +33,9 @@ import { buildMonthlyRecap, recapHeadline } from '../utils/recap';
 import { formatYen, formatYenCompact } from '../utils/format';
 import {
   aggregateMonth,
+  isWithin,
   monthRangeFromDate,
+  monthRangeOf,
   recentMonths,
 } from '../utils/period';
 import { useTranslation } from '../i18n/useTranslation';
@@ -49,6 +52,8 @@ interface Props {
   onRateUnrated: () => void;
   isPro: boolean;
   onUpgrade: (feature?: string) => void;
+  /** 給与明細チェックを開く。 */
+  onOpenPayslip: () => void;
   recurringRules: RecurringRule[];
   onJumpToRecurring: (ruleId: string) => void;
 }
@@ -62,6 +67,7 @@ export function AdviceScreen({
   onRateUnrated,
   isPro,
   onUpgrade,
+  onOpenPayslip,
   recurringRules,
   onJumpToRecurring,
 }: Props) {
@@ -101,6 +107,11 @@ export function AdviceScreen({
       .reverse(); // 古い順
   }, [transactions, monthCount, now]);
 
+  const hasIncomeThisMonth = useMemo(() => {
+    const range = monthRangeOf(now);
+    return transactions.some((tx) => tx.type === 'income' && isWithin(range, tx.date));
+  }, [transactions, now]);
+
   if (transactions.length === 0) {
     return (
       <div className="px-5 pb-32 animate-fade-up">
@@ -117,6 +128,9 @@ export function AdviceScreen({
         now={now}
         onRateUnrated={onRateUnrated}
       />
+
+      {/* 給与明細チェック（今月の収入があるときだけ） */}
+      {hasIncomeThisMonth && <PayslipEntryCard onOpen={onOpenPayslip} />}
 
       {/* 見直したい支出（回数・金額・次の一手つき） */}
       <AdviceCard tone="cut" items={advice.cut} />
@@ -703,6 +717,32 @@ function SummaryBlock({
         {value}
       </div>
     </div>
+  );
+}
+
+function PayslipEntryCard({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-payslip-entry
+      className={[
+        'tap-shrink w-full rounded-3xl p-4 shadow-ios border text-left flex items-center gap-3',
+        'bg-white border-white',
+        'dark:bg-night-800 dark:border-night-700 dark:shadow-ios-dark',
+      ].join(' ')}
+    >
+      <div className="size-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white shadow-ios shrink-0">
+        <FileCheck2 size={18} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-[0.875rem] font-bold">今月の給与明細をチェック</div>
+        <div className="text-[0.6875rem] text-ink-500 dark:text-night-300 leading-snug">
+          最低賃金・残業代・社会保険料・所得税を、公開の料率と突き合わせます（端末内で計算）
+        </div>
+      </div>
+      <ChevronRight size={16} className="text-ink-400 dark:text-night-400 shrink-0" />
+    </button>
   );
 }
 
