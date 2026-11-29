@@ -44,13 +44,8 @@ export function AiCoachSheet({
   });
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // 開く度にリセット (履歴を保持したい場合はここを変える)
-  useEffect(() => {
-    if (open) {
-      setDraft('');
-      setError(null);
-    }
-  }, [open]);
+  // 開くたびに App 側でマウントし直すので、下書き・エラーは毎回初期状態から始まる
+  const [now] = useState(() => Date.now());
 
   // 新しいターンが入ったら下までスクロール
   useEffect(() => {
@@ -60,7 +55,7 @@ export function AiCoachSheet({
   }, [turns, busy]);
 
   const aiContext = useMemo(() => {
-    const range = monthRangeOf(Date.now());
+    const range = monthRangeOf(now);
     const agg = aggregateMonth(transactions, range);
     const tally = satisfactionTally(
       transactions.filter((t) => t.date >= range.start && t.date < range.end),
@@ -86,7 +81,7 @@ export function AiCoachSheet({
         : null,
       isPro,
     };
-  }, [transactions, result, isPro]);
+  }, [transactions, result, isPro, now]);
 
   const ask = async (question: string) => {
     if (!question.trim() || busy) return;

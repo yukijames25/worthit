@@ -18,5 +18,23 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // Context の Provider と、それを読むフックを同じファイルに置いている。
+      // フックは値を持たない関数なので、HMR でファイル全体が再読み込みになるだけで実害はない。
+      'react-refresh/only-export-components': [
+        'error',
+        {
+          allowConstantExport: true,
+          allowExportNames: ['useAuth', 'useCategories', 'useHousehold', 'useSettings'],
+        },
+      ],
+    },
+  },
+  {
+    // サーバー関数（Vercel）と設定ファイルは Node で動く
+    files: ['api/**/*.ts', '*.config.{js,ts}'],
+    languageOptions: {
+      globals: globals.node,
+    },
   },
 ])

@@ -9,23 +9,18 @@ interface Props {
 }
 
 export function ImageLightbox({ path, onClose }: Props) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // 取得結果はどの path のものかと一緒に持つ。path が変わったら自動的に「読み込み中」になる。
+  const [result, setResult] = useState<{ path: string; url: string | null } | null>(null);
+  const current = path && result?.path === path ? result : null;
+  const loading = !!path && !current;
+  const url = current?.url ?? null;
+  const error = current && !current.url ? '画像を読み込めませんでした' : null;
 
   useEffect(() => {
-    if (!path) {
-      setUrl(null);
-      return;
-    }
+    if (!path) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
     void getSignedReceiptUrl(path).then((u) => {
-      if (cancelled) return;
-      if (!u) setError('画像を読み込めませんでした');
-      setUrl(u);
-      setLoading(false);
+      if (!cancelled) setResult({ path, url: u });
     });
     return () => {
       cancelled = true;

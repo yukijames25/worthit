@@ -14,26 +14,27 @@ const PENDING_KEY = 'worthit.pendingInvite';
 export function InviteAcceptPrompt() {
   const { mode, signInWithGoogle } = useAuth();
   const { switchScope, refresh } = useHousehold();
-  const [token, setToken] = useState<string | null>(null);
+  // URL の ?invite= か、ログイン前に保存しておいたトークン
+  const [token, setToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return (
+      new URLSearchParams(window.location.search).get('invite') ??
+      window.localStorage.getItem(PENDING_KEY)
+    );
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ name: string } | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    // URL から拾う
+    // URL から拾ったトークンはログインをまたいでも残るよう保存し、URL をきれいにする
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get('invite');
     if (fromUrl) {
       window.localStorage.setItem(PENDING_KEY, fromUrl);
-      // URL をきれいに
       window.history.replaceState({}, '', window.location.pathname);
-      setToken(fromUrl);
-      return;
     }
-    // ログイン後の再表示
-    const pending = window.localStorage.getItem(PENDING_KEY);
-    if (pending) setToken(pending);
   }, []);
 
   if (!token) return null;

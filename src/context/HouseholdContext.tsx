@@ -74,7 +74,10 @@ export function HouseholdProvider({ children }: { children: React.ReactNode }) {
   const [bump, setBump] = useState(0);
 
   const userIdRef = useRef<string | null>(userId);
-  userIdRef.current = userId;
+  // ref はレンダー中に書き換えず、確定後に同期する
+  useEffect(() => {
+    userIdRef.current = userId;
+  }, [userId]);
 
   // Load list
   useEffect(() => {

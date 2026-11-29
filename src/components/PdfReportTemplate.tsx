@@ -35,7 +35,7 @@ export const PdfReportTemplate = forwardRef<HTMLDivElement, Props>(
 
     const evaluated = agg.good + agg.bad;
     const fulfilled = evaluated > 0 ? agg.good / evaluated : 0;
-    const generatedAt = toDateKey(Date.now());
+    const generatedAt = toDateKey(monthRef);
 
     const totalForRatio = agg.expense || 1;
     const topCats = agg.topCategories.slice(0, 5);

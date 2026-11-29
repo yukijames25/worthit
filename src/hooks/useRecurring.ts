@@ -160,9 +160,12 @@ export function useRecurring() {
   const [loading, setLoading] = useState(cloudReady);
 
   const cloudReadyRef = useRef(cloudReady);
-  cloudReadyRef.current = cloudReady;
   const userIdRef = useRef<string | null>(userId);
-  userIdRef.current = userId;
+  // ref はレンダー中に書き換えず、確定後に同期する（イベントハンドラは確定後に動く）
+  useEffect(() => {
+    cloudReadyRef.current = cloudReady;
+    userIdRef.current = userId;
+  }, [cloudReady, userId]);
 
   // 初期ロード
   useEffect(() => {

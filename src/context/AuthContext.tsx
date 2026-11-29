@@ -53,10 +53,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // 初回セッション復元 + onAuthStateChange の購読
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
+    // Supabase 未設定なら loading は最初から false（isCloudEnabled と同じ条件）
+    if (!supabase) return;
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;

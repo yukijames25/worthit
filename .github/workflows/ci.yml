@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'improve/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Type-check server functions (api/)
+        run: npx tsc -p api/tsconfig.json --noEmit
+
+      # Supabase の環境変数なしでビルドする（LocalStorage モードのビルドが通ることの確認）。
+      # 秘密情報は CI に渡さない。
+      - name: Build
+        run: npm run build

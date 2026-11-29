@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { safeRemoveItem, safeSetItem } from '../lib/safeStorage';
 
@@ -32,10 +32,13 @@ export function useBudget() {
     readPerCategory(userId),
   );
 
-  useEffect(() => {
+  // ログイン・ログアウトで保存先が変わったら読み直す（effect ではなくレンダー中に調整する）
+  const [loadedFor, setLoadedFor] = useState<string | null>(userId);
+  if (loadedFor !== userId) {
+    setLoadedFor(userId);
     setBudgetState(readTotal(userId));
     setPerCategoryState(readPerCategory(userId));
-  }, [userId]);
+  }
 
   const setBudget = useCallback(
     (next: number | null) => {

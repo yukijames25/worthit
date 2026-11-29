@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Check, Lock, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { CategoryKind, CategoryMeta } from '../types';
 import {
@@ -71,10 +71,6 @@ export function CategoryManager({ open, onClose, isPro, onUpgrade }: Props) {
   const customCount = userCategories.length;
   const customCapReached =
     !isPro && customCount >= FREE_CUSTOM_CATEGORY_LIMIT;
-
-  useEffect(() => {
-    if (!open) setDraft(null);
-  }, [open]);
 
   const allKnown = useMemo(() => {
     const map = new Map<string, CategoryMeta & { custom: boolean }>();

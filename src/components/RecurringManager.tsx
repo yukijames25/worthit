@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Calendar,
   Lock,
@@ -59,10 +59,6 @@ export function RecurringManager({
 }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const { expensePresets, incomePresets } = useCategories();
-
-  useEffect(() => {
-    if (!open) setDraft(null);
-  }, [open]);
 
   const presets = draft?.type === 'income' ? incomePresets : expensePresets;
 

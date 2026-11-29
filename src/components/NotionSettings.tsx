@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Check, ExternalLink, X } from 'lucide-react';
 import { useNotionIntegration } from '../hooks/useNotionIntegration';
 import { authedFetch } from '../lib/billing';
@@ -17,13 +17,15 @@ export function NotionSettings({ open, onClose }: Props) {
     null | { ok: true } | { ok: false; error: string }
   >(null);
 
-  useEffect(() => {
-    if (open) {
-      setToken(integration?.apiToken ?? '');
-      setDbId(integration?.databaseId ?? '');
-      setTestResult(null);
-    }
-  }, [open, integration]);
+  // 保存済みの設定が読み込まれた（変わった）ら入力欄に反映する。
+  // effect ではなくレンダー中に前回の値と比べて調整する（React 推奨のパターン）。
+  const [shownFor, setShownFor] = useState<typeof integration | undefined>(undefined);
+  if (open && shownFor !== integration) {
+    setShownFor(integration);
+    setToken(integration?.apiToken ?? '');
+    setDbId(integration?.databaseId ?? '');
+    setTestResult(null);
+  }
 
   if (!open) return null;
 
