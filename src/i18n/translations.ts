@@ -509,9 +509,9 @@ const ja: Strings = {
   account_signed_in: 'ログイン中',
   account_local: 'ローカルモード',
   account_local_body: 'この端末のブラウザのみに保存されています',
-  account_cloud_disabled: 'クラウド同期は未設定',
+  account_cloud_disabled: 'デモ版：この端末に保存',
   account_cloud_disabled_body:
-    'Supabaseの環境変数を設定するとログイン同期が有効になります。',
+    'いまはログインとクラウド同期をお休みしています。記録はこの端末のブラウザにだけ保存され、外には送られません。「CSVでエクスポート」でバックアップできます。',
   account_unauthed: '未ログイン',
   account_unauthed_body: 'Google でログインすると複数端末で同期できます',
 
@@ -904,9 +904,9 @@ const en: Strings = {
   account_signed_in: 'Signed in',
   account_local: 'Local mode',
   account_local_body: 'Records are kept only on this device.',
-  account_cloud_disabled: 'Cloud sync not configured',
+  account_cloud_disabled: 'Demo: saved on this device',
   account_cloud_disabled_body:
-    'Set the Supabase env vars to enable sign-in & sync.',
+    'Sign-in and cloud sync are paused for now. Your records stay in this browser only and are never sent anywhere. Use “Export CSV” to back them up.',
   account_unauthed: 'Signed out',
   account_unauthed_body: 'Sign in with Google to sync across devices.',
 

@@ -7,12 +7,12 @@ import {
   useState,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { isCloudEnabled, supabase } from '../lib/supabase';
+import { isCloudEnabled, probeConfiguredCloud, supabase } from '../lib/supabase';
 import { clearStoredOutboxes } from '../lib/outbox';
 
 /**
  * 3 つの mode:
- *  - 'cloud-disabled' : Supabase env が未設定 → ローカルモードのみ
+ *  - 'cloud-disabled' : Supabase env が未設定、または起動時に Supabase に届かない → ローカルモードのみ
  *  - 'unauthenticated': Supabase 設定済みだがログインしていない
  *  - 'authenticated'  : ログイン済み
  *  - 'local-only'     : Supabase 設定済みだが、ユーザーが明示的に「ローカルで使う」を選択
@@ -46,7 +46,23 @@ const LOCAL_MODE_KEY = 'worthit.localMode';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState<boolean>(isCloudEnabled);
+  const [sessionLoading, setLoading] = useState<boolean>(isCloudEnabled);
+  // Supabase に届くか（null = 確認中）。届かなければ端末内だけで動かす。
+  const [cloudReachable, setCloudReachable] = useState<boolean | null>(
+    isCloudEnabled ? null : false,
+  );
+  const loading = sessionLoading || cloudReachable === null;
+
+  useEffect(() => {
+    if (!isCloudEnabled) return;
+    let active = true;
+    probeConfiguredCloud().then((ok) => {
+      if (active) setCloudReachable(ok);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [localChoice, setLocalChoice] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem(LOCAL_MODE_KEY) === '1';
@@ -108,11 +124,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const mode: AuthMode = useMemo(() => {
-    if (!isCloudEnabled) return 'cloud-disabled';
+    if (!isCloudEnabled || cloudReachable === false) return 'cloud-disabled';
     if (session) return 'authenticated';
     if (localChoice) return 'local-only';
     return 'unauthenticated';
-  }, [session, localChoice]);
+  }, [session, localChoice, cloudReachable]);
 
   const value = useMemo(
     () => ({
