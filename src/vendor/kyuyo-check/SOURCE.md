@@ -5,7 +5,7 @@
 
 | 項目 | 値 |
 |---|---|
-| 取り込み元 | `kyuyo-check`（ローカル: `C:\Users\yukij\Desktop\YukiDev\kyuyo-check`） |
+| 取り込み元 | [`yukijames25/kyuyo-check`](https://github.com/yukijames25/kyuyo-check) |
 | コミット | `998c490d105313963deb1a1a789d774aeed350ac`（"Payslip checker core, offline HTML UI, tests and stand-in results"） |
 | バージョン | 0.2.0（package.json） |
 | 取り込み日 | 2026-11-30 |
