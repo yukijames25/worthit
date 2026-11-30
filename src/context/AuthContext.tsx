@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isCloudEnabled, supabase } from '../lib/supabase';
+import { clearStoredOutboxes } from '../lib/outbox';
 
 /**
  * 3 つの mode:
@@ -85,6 +86,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(LOCAL_MODE_KEY);
+      // 共有端末で次の人に前の人の未送信の記録（金額・メモ）が見えないように消す。
+      // 未送信が残っているときの確認は、ログアウトボタン側（設定画面）で行う。
+      clearStoredOutboxes(window.localStorage);
     }
     setLocalChoice(false);
   }, []);

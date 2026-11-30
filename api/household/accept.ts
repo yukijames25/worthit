@@ -7,6 +7,7 @@ import {
   serverError,
 } from '../_lib.js';
 import { isInviteToken } from '../_validate.js';
+import { isProUser } from '../_pro.js';
 
 /**
  * POST /api/household/accept
@@ -42,6 +43,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (inv.used_at) return json(res, 410, { error: 'already_used' });
     if (new Date(inv.expires_at).getTime() < Date.now()) {
       return json(res, 410, { error: 'expired' });
+    }
+
+    // 世帯の持ち主が Pro でなければ参加させない（発行済みのリンクも含めて止める）
+    const { data: hh, error: eHh } = await supabase
+      .from('households')
+      .select('owner_id')
+      .eq('id', inv.household_id)
+      .maybeSingle();
+    if (eHh) return serverError(res, 'household-accept:owner-lookup', eHh);
+    if (!hh || !(await isProUser(supabase, hh.owner_id as string))) {
+      return json(res, 402, { error: 'pro_required' });
     }
 
     // 既に member なら招待を消費せずに成功を返す（自分のリンクを開いた場合など）

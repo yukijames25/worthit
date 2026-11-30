@@ -10,6 +10,7 @@ import { safeGetItem, safeRemoveItem, safeSetItem } from '../lib/safeStorage';
 import {
   applyPendingOps,
   Outbox,
+  OUTBOX_KEY_PREFIX,
   rollbackOp,
   type ExecError,
   type KeyValueStore,
@@ -231,7 +232,7 @@ export function shouldPersistLocal(s: {
   return !s.cloudReady && !s.loading && s.loadedFrom === 'local';
 }
 
-export const OUTBOX_KEY_PREFIX = 'worthit.outbox.v1.';
+export { OUTBOX_KEY_PREFIX } from '../lib/outbox';
 
 const localKeyValueStore: KeyValueStore = {
   get: safeGetItem,

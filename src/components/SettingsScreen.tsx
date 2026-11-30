@@ -43,6 +43,7 @@ import {
 import { formatYen, toDateKey } from '../utils/format';
 import { ImportPrompt } from './ImportPrompt';
 import { buildReport } from '../lib/diagnostics';
+import { countStoredOutboxOps } from '../lib/outbox';
 
 interface Props {
   onReset: () => void;
@@ -196,7 +197,13 @@ export function SettingsScreen({
           {mode === 'authenticated' && (
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => {
+                const pending = Math.max(syncInfo.pending, countStoredOutboxOps());
+                if (pending > 0 && !window.confirm(f(t.settings_logoutPendingConfirm, { n: pending }))) {
+                  return;
+                }
+                void signOut();
+              }}
               className="tap-shrink w-full rounded-2xl py-3 text-[0.8125rem] font-semibold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center gap-1.5"
             >
               <LogOut size={14} />
@@ -581,26 +588,13 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={() => {
-              if (isPro) {
-                fileInputRef.current?.click();
-              } else {
-                onUpgrade(t.settings_import);
-              }
+              // CSV インポートは無料（2026-11-30〜）
+              fileInputRef.current?.click();
             }}
-            className={[
-              'tap-shrink w-full rounded-2xl py-3 text-[0.8125rem] font-semibold flex items-center justify-center gap-1.5',
-              isPro
-                ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-200'
-                : 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200',
-            ].join(' ')}
+            className="tap-shrink w-full rounded-2xl py-3 text-[0.8125rem] font-semibold flex items-center justify-center gap-1.5 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-200"
           >
-            {isPro ? <Upload size={14} /> : <Lock size={14} />}
+            <Upload size={14} />
             {t.settings_import}
-            {!isPro && (
-              <span className="ml-1 text-[0.625rem] font-bold tracking-wide rounded-full px-1.5 py-0.5 bg-gradient-to-br from-amber-400 to-orange-500 text-white">
-                PRO
-              </span>
-            )}
           </button>
           <input
             ref={fileInputRef}

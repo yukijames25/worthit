@@ -9,6 +9,7 @@ import {
   serverError,
 } from '../_lib.js';
 import { isUuid } from '../_validate.js';
+import { isProUser } from '../_pro.js';
 
 /**
  * POST /api/household/invite
@@ -41,6 +42,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!household) return json(res, 404, { error: 'household_not_found' });
     if (household.owner_id !== user.id) {
       return json(res, 403, { error: 'not_owner' });
+    }
+    // 世帯の共有は Pro 機能。画面の表示だけでなくサーバーでも確かめる
+    // （Pro が準備中のあいだは、新しい共有が作られない）。
+    if (!(await isProUser(supabase, user.id))) {
+      return json(res, 402, { error: 'pro_required' });
     }
 
     // URL-safe な 32 文字のトークン生成

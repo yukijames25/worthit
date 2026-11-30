@@ -110,6 +110,7 @@ export interface Strings {
   // Settings
   settings_accountTitle: string;
   settings_logout: string;
+  settings_logoutPendingConfirm: string;
   settings_loginToSync: string;
   settings_login: string;
   account_signed_in: string;
@@ -349,6 +350,11 @@ export interface Strings {
   // 購入前の確認・法務リンク
   upgrade_legalNote: string;
 
+  // Pro 販売開始前（準備中）
+  pro_comingSoonBadge: string;
+  pro_comingSoonCta: string;
+  pro_comingSoonNote: string;
+
   // 直書きだった日本語（購入・設定・移行・画像・読み込みエラー）
   pro_feat_csv: string;
   pro_feat_charts: string;
@@ -497,6 +503,7 @@ const ja: Strings = {
 
   settings_accountTitle: 'アカウント',
   settings_logout: 'ログアウト',
+  settings_logoutPendingConfirm: 'まだクラウドに送れていない記録の操作が {n} 件あります。ログアウトすると、ほかの人に見られないよう端末から消します（送られません）。オンラインに戻ってから送るなら「キャンセル」を押してください。ログアウトしますか？',
   settings_loginToSync: 'Googleでログインしてクラウド同期',
   settings_login: 'ログイン',
   account_signed_in: 'ログイン中',
@@ -738,6 +745,10 @@ const ja: Strings = {
   // 購入前の確認・法務リンク
   upgrade_legalNote: '月額の自動更新です。購入すると {terms} に同意したものとみなします。料金・解約・返金は {tokushoho} をご確認ください。',
 
+  pro_comingSoonBadge: '準備中',
+  pro_comingSoonCta: 'Pro は準備中です',
+  pro_comingSoonNote: 'いまはデモ公開中のため、Pro の購入はまだできません。料金は月額 ¥480 の予定です。無料の機能はすべてそのまま使えます。',
+
   // 直書きだった日本語（購入・設定・移行・画像・読み込みエラー）
   pro_feat_csv: '📥 CSVインポート',
   pro_feat_charts: '📊 年間チャート + カスタム期間',
@@ -757,7 +768,7 @@ const ja: Strings = {
   pro_status_active: 'アクティブ',
   pro_nextRenewal: '次回更新: {date}',
   pro_manage: '購読を管理 (Stripe)',
-  pro_pitch: 'CSVインポート・年間チャート・カテゴリ別予算・PDFレポート。',
+  pro_pitch: '年間チャート・カテゴリ別予算・PDFレポート（準備中）。',
   pro_learnMore: '詳しく見る',
   set_aiCoachBadge: 'NEW · 無料3回/月',
   set_aiCoachTitle: 'AI パーソナル FP',
@@ -887,6 +898,7 @@ const en: Strings = {
 
   settings_accountTitle: 'Account',
   settings_logout: 'Sign out',
+  settings_logoutPendingConfirm: '{n} change(s) to your records have not reached the cloud yet. Signing out removes them from this device so nobody else can see them (they will not be sent). Press Cancel to send them once you are back online. Sign out?',
   settings_loginToSync: 'Sign in with Google to sync',
   settings_login: 'Sign in',
   account_signed_in: 'Signed in',
@@ -1131,6 +1143,10 @@ const en: Strings = {
   // 購入前の確認・法務リンク
   upgrade_legalNote: 'This is a monthly auto-renewing subscription. By purchasing you agree to the {terms}. See the {tokushoho} for price, cancellation and refunds.',
 
+  pro_comingSoonBadge: 'Coming soon',
+  pro_comingSoonCta: 'Pro is coming soon',
+  pro_comingSoonNote: 'This is a public demo, so Pro can’t be purchased yet. The planned price is ¥480/month. All free features work as usual.',
+
   // 直書きだった日本語（購入・設定・移行・画像・読み込みエラー）
   pro_feat_csv: '📥 CSV import',
   pro_feat_charts: '📊 Yearly charts + custom ranges',
@@ -1150,7 +1166,7 @@ const en: Strings = {
   pro_status_active: 'Active',
   pro_nextRenewal: 'Renews on {date}',
   pro_manage: 'Manage subscription (Stripe)',
-  pro_pitch: 'CSV import, yearly charts, per-category budgets and PDF reports.',
+  pro_pitch: 'Yearly charts, per-category budgets and PDF reports (coming soon).',
   pro_learnMore: 'Learn more',
   set_aiCoachBadge: 'NEW · 3 free/month',
   set_aiCoachTitle: 'AI money coach',

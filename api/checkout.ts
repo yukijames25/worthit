@@ -20,6 +20,12 @@ import { planFromStatus } from './_stripeSync.js';
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requirePost(req, res)) return;
 
+  // Pro は準備中（デモ公開）。販売を始めるまでは Checkout を作らない。
+  // 画面のボタンを消すだけでは API を直接呼べるため、サーバーでも止める。
+  if (process.env.PRO_SALES_OPEN !== '1') {
+    return json(res, 503, { error: 'pro_not_available_yet' });
+  }
+
   const priceId = process.env.STRIPE_PRICE_ID;
   if (!priceId) return serverError(res, 'checkout:config', 'STRIPE_PRICE_ID is not set');
 

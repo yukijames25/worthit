@@ -15,6 +15,44 @@
  */
 import type { Satisfaction, Transaction, TxType } from '../types';
 
+/** 端末に保存する送信キューのキー（`${OUTBOX_KEY_PREFIX}${userId}`）。 */
+export const OUTBOX_KEY_PREFIX = 'worthit.outbox.v1.';
+
+/** 未送信の操作が端末に何件残っているか（全ユーザー分）。読めなければ 0。 */
+export function countStoredOutboxOps(storage: Storage | undefined = globalThis.localStorage): number {
+  if (!storage) return 0;
+  let n = 0;
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (!k || !k.startsWith(OUTBOX_KEY_PREFIX)) continue;
+      const parsed: unknown = JSON.parse(storage.getItem(k) ?? '[]');
+      if (Array.isArray(parsed)) n += parsed.length;
+    }
+  } catch {
+    return n;
+  }
+  return n;
+}
+
+/**
+ * ログアウト時に、端末に残った送信キューを消す。
+ * 共有の端末で、次に使う人が前の人の金額・メモを読めないようにするため。
+ */
+export function clearStoredOutboxes(storage: Storage | undefined = globalThis.localStorage): void {
+  if (!storage) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k && k.startsWith(OUTBOX_KEY_PREFIX)) keys.push(k);
+    }
+    for (const k of keys) storage.removeItem(k);
+  } catch {
+    // 保存領域が使えない環境では、そもそも残っていない
+  }
+}
+
 /** transactions テーブルの 1 行（クライアントが送る列）。 */
 export interface TxRow {
   id: string;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Crown, Sparkles, X } from 'lucide-react';
 import { startCheckout } from '../../lib/billing';
+import { PRO_PRICE_LABEL, PRO_SALES_OPEN } from '../../lib/plan';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../i18n/useTranslation';
 
@@ -11,8 +12,8 @@ interface Props {
   feature?: string;
 }
 
+// CSV インポートは 2026-11-30 から無料（Pro の特典からは外した）
 const PRO_FEATURE_KEYS = [
-  'pro_feat_csv',
   'pro_feat_charts',
   'pro_feat_pdf',
   'pro_feat_catBudget',
@@ -28,6 +29,7 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
   if (!open) return null;
 
   const handleUpgrade = async () => {
+    if (!PRO_SALES_OPEN) return;
     if (mode !== 'authenticated') {
       setError(t.pro_loginFirst);
       return;
@@ -95,19 +97,24 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
 
           {/* 価格 */}
           <div className="mt-6 mx-auto rounded-3xl p-5 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-500/10 dark:to-orange-500/10 border border-amber-200/50 dark:border-amber-500/30">
-            <div className="text-[0.6875rem] tracking-wider uppercase font-semibold text-amber-700 dark:text-amber-300">
+            <div className="text-[0.6875rem] tracking-wider uppercase font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
               {t.pro_monthlyPlan}
+              {!PRO_SALES_OPEN && (
+                <span className="normal-case tracking-normal rounded-full px-2 py-0.5 bg-ink-900 text-white dark:bg-night-100 dark:text-night-900 text-[0.625rem] font-bold">
+                  {t.pro_comingSoonBadge}
+                </span>
+              )}
             </div>
             <div className="mt-1 flex items-baseline gap-1">
               <span className="text-[2rem] font-bold text-ink-900 dark:text-night-100 leading-none tabular-nums">
-                ¥480
+                {PRO_PRICE_LABEL}
               </span>
               <span className="text-[0.875rem] text-ink-500 dark:text-night-300">
                 {t.pro_perMonth}
               </span>
             </div>
             <p className="mt-2 text-[0.75rem] text-ink-600 dark:text-night-300 leading-relaxed">
-              {t.pro_cancelAnytime}
+              {PRO_SALES_OPEN ? t.pro_cancelAnytime : t.pro_comingSoonNote}
             </p>
           </div>
 
@@ -134,6 +141,17 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
           )}
 
           {/* CTA */}
+          {!PRO_SALES_OPEN ? (
+            <button
+              type="button"
+              disabled
+              className="mt-6 w-full rounded-2xl py-3.5 flex items-center justify-center gap-2 font-bold text-[0.9375rem] bg-ink-100 text-ink-500 dark:bg-night-700 dark:text-night-300 cursor-not-allowed"
+            >
+              <Crown size={16} strokeWidth={2.6} />
+              {t.pro_comingSoonCta}
+            </button>
+          ) : (
+          <>
           <button
             type="button"
             onClick={() => void handleUpgrade()}
@@ -166,6 +184,8 @@ export function UpgradeSheet({ open, onClose, feature }: Props) {
               ),
             )}
           </p>
+          </>
+          )}
         </div>
       </div>
     </div>
