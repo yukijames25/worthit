@@ -795,7 +795,7 @@ const ja: Strings = {
   load_error_body: '通信状況を確認してください。接続が戻ると自動で読み直します。この端末で送信待ちの記録は残っています。',
 
   // Pro の価格表示
-  pro_pitchPrice: 'すべて月額 {price} でアンロック。',
+  pro_pitchPrice: '月額 {price} の予定です（いまは準備中で購入できません）。',
 };
 
 const en: Strings = {
@@ -1193,7 +1193,7 @@ const en: Strings = {
   load_error_body: 'Check your connection — we\'ll reload automatically when you\'re back online. Pending records on this device are kept.',
 
   // Pro の価格表示
-  pro_pitchPrice: 'All unlocked for {price}/month.',
+  pro_pitchPrice: 'Planned at {price}/month (coming soon, not on sale yet).',
 };
 
 export const TRANSLATIONS: Record<Locale, Strings> = { ja, en };
