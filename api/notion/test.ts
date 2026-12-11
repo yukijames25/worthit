@@ -1,4 +1,4 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '../_vercel';
 import { getAuthenticatedUser, json, requirePost, serverError } from '../_lib.js';
 import { isNotionDatabaseId, isNotionToken } from '../_validate.js';
 import { postTransactionToNotion } from './_postPage.js';

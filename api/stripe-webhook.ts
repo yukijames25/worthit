@@ -1,4 +1,4 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from './_vercel';
 import { getServiceSupabase, getStripe, json, serverError } from './_lib.js';
 import {
   handleStripeEvent,

@@ -8,7 +8,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": false,
-    "types": ["node", "@vercel/node"]
+    "types": ["node"]
   },
   "include": ["./**/*.ts"]
 }
