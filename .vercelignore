@@ -1,3 +1,4 @@
-# Unit tests for the API are not serverless functions; keep them out of the deployment
-# (the Hobby plan allows at most 12 functions per deployment).
-api/_tests
+# This deployment is a device-only demo (no Supabase, no Stripe, no AI keys).
+# The serverless functions in api/ stay in the repository for reference but are
+# not deployed, so no server-side endpoint is exposed.
+api
