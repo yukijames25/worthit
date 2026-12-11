@@ -4,6 +4,7 @@ import { formatYen, fromDateKey, toDateKey } from '../utils/format';
 import type { CategoryMeta, Transaction, TxType } from '../types';
 import { useCategories } from '../context/CategoriesContext';
 import { useTranslation } from '../i18n/useTranslation';
+import { useAuth } from '../context/AuthContext';
 import { compressImage } from '../utils/image';
 import {
   buildQuickSuggestions,
@@ -93,6 +94,9 @@ function SheetBody({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const imageCapReached = !isPro && imageCountThisMonth >= FREE_IMAGES_PER_MONTH;
+  // 画像はログイン中のクラウド保存でしか残らないので、それ以外では入口を出さない
+  const { mode } = useAuth();
+  const canAttachImage = mode === 'authenticated';
 
   // よく使う順のカテゴリ（プリセット + これまで自由入力したもの）
   const presets: CategoryMeta[] = useMemo(() => {
@@ -534,7 +538,7 @@ function SheetBody({
           </section>
 
           {/* 画像 (Pro: 無制限 / 無料: 月3枚)。追加時のみ */}
-          {type === 'expense' && !isEdit && (
+          {type === 'expense' && !isEdit && canAttachImage && (
             <section>
               <div className="flex items-center justify-between px-1 mb-1.5">
                 <span className="text-[0.8125rem] font-bold">

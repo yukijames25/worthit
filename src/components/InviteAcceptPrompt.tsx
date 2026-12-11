@@ -37,7 +37,8 @@ export function InviteAcceptPrompt() {
     }
   }, []);
 
-  if (!token) return null;
+  // デモ版（クラウド未設定）では招待を受けられないので何も出さない
+  if (!token || mode === 'cloud-disabled') return null;
 
   const handleAccept = async () => {
     if (mode !== 'authenticated') {

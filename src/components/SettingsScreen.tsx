@@ -104,6 +104,8 @@ export function SettingsScreen({
   const { theme, fontScale, locale, setTheme, setFontScale, setLocale } =
     useSettings();
   const { mode, user, signInWithGoogle, signOut, exitLocal } = useAuth();
+  // デモ版（クラウド未設定）では、サーバーが要る機能の入口を出さない
+  const cloudFeatures = mode !== 'cloud-disabled';
   const { t, f } = useTranslation();
   const [diag, setDiag] = useState<{ text: string; copied: boolean } | null>(null);
 
@@ -233,7 +235,8 @@ export function SettingsScreen({
         </div>
       </Section>
 
-      {/* AI コーチ (目玉機能) */}
+      {/* AI コーチ (目玉機能)。サーバーが要るのでデモ版では出さない */}
+      {cloudFeatures && (
       <button
         type="button"
         onClick={onOpenAiCoach}
@@ -261,6 +264,7 @@ export function SettingsScreen({
           <ChevronRight size={20} className="text-white/80 shrink-0" />
         </div>
       </button>
+      )}
 
       {/* Pro */}
       <ProSection
@@ -382,6 +386,9 @@ export function SettingsScreen({
               className="text-ink-400 dark:text-night-400 shrink-0"
             />
           </button>
+          {/* 世帯共有と Notion 連携はサーバーが要るのでデモ版では出さない */}
+          {cloudFeatures && (
+          <>
           <button
             type="button"
             onClick={onOpenHousehold}
@@ -440,6 +447,8 @@ export function SettingsScreen({
               className="text-ink-400 dark:text-night-400 shrink-0"
             />
           </button>
+          </>
+          )}
         </div>
       </Section>
 
@@ -672,7 +681,6 @@ export function SettingsScreen({
           {[
             { href: '/legal/privacy.html', label: t.legal_privacy },
             { href: '/legal/terms.html', label: t.legal_terms },
-            { href: '/legal/tokushoho.html', label: t.legal_tokushoho },
           ].map((l) => (
             <a
               key={l.href}
