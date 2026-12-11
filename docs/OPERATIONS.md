@@ -165,10 +165,11 @@
 - CSV インポートは無料。
 - 世帯の共有（招待・参加）は、サーバーで Pro と確かめられた人だけ（`api/_pro.ts`）。準備中のあいだは新しい共有が作られない。
 - ログアウト時に、端末に残った送信キュー（未送信の記録）を消す。未送信があるときは確認を出す。
-- 法務ページは「YukiDev（個人開発）」名義で記入済み。特商法の表記は「準備中」のページ。記入前の雛形は `docs/legal-templates/tokushoho.template.html`。
+- 法務ページは「YukiDev（個人開発）」名義で記入済み。2026-12-11 から端末内だけのデモ版として公開しているため、特商法の表記は外し、プライバシーポリシーと利用規約はデモ版向けに短くした（ログイン・クラウド版の文面は git の履歴にある）。特商法の雛形は `docs/legal-templates/tokushoho.template.html`。
+- デモ版（Supabase 未設定）では、AI コーチ・世帯共有・Notion 連携・レシート画像・招待受け取りの入口を出さない（`mode === 'cloud-disabled'`、画像はログイン中だけ）。
 
 **販売を始めるとき**
 1. `supabase/migrations/20261130_rls_hardening.sql` を（バックアップのあと）本番に当てる。世帯共有の権限の穴（他人の記録の書き換え、世帯削除で他人の記録が消える、共有していないレシートが見える）がふさがる。**これを当てるまで販売しない。**
-2. `docs/legal-templates/tokushoho.template.html` の【要記入】を埋め、`public/legal/tokushoho.html` に置き換える。利用規約 第3条を、料金・自動更新・解約・返金の条文に戻す（雛形は git の履歴 `2b91243` にある）。
+2. `docs/legal-templates/tokushoho.template.html` の【要記入】を埋めて `public/legal/tokushoho.html` として置き、設定画面の法務リンクに戻す。プライバシーポリシーと利用規約も、ログイン・決済を含む版に戻す。利用規約 第3条を、料金・自動更新・解約・返金の条文に戻す（雛形は git の履歴 `2b91243` にある）。
 3. Vercel の環境変数に `VITE_PRO_SALES_OPEN=1`（画面）と `PRO_SALES_OPEN=1`（API）を両方入れ、`APP_ORIGIN` も設定して再デプロイ。
 4. Stripe のテストモードで 購入 → Pro になる → 解約 を一通り試してから、本番の鍵に切り替える。
