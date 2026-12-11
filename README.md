@@ -5,12 +5,15 @@
 **満足度から未来の買い物を最適化する家計簿**
 *Optimize tomorrow's spending from yesterday's satisfaction.*
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-worthit--sigma.vercel.app-ff2e83?style=for-the-badge)](https://worthit-sigma.vercel.app)
-[![Tests](https://img.shields.io/badge/tests-53%20passing-22c55e?style=for-the-badge)](./src/utils)
-[![Stack](https://img.shields.io/badge/Stack-React%2019%20%2B%20Supabase-5b8def?style=for-the-badge)](#tech-stack)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-device--only-ff2e83?style=for-the-badge)](https://worthit-sigma.vercel.app)
+[![CI](https://github.com/yukijames25/worthit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yukijames25/worthit/actions/workflows/ci.yml)
+[![Stack](https://img.shields.io/badge/Stack-React%2019%20%2B%20Vite%20%2B%20PWA-5b8def?style=for-the-badge)](#-tech-stack)
 [![Built with AI](https://img.shields.io/badge/Built%20with-Claude%20pair%20programming-A66BFF?style=for-the-badge)](./docs/AI_BUILD_PROCESS.md)
 
 </div>
+
+> **Current status (Dec 2026): portfolio demo.** The live site runs **entirely on your device** — no sign-in, no server, no payments. Records stay in your browser's storage.
+> The cloud version (Supabase sync, household sharing, Notion sync, AI coach, Stripe billing) was designed and built, and its code stays in this repository as a **design record**, but it is **not deployed**. See [What's in the demo](#-whats-inside) for exactly what runs where.
 
 ---
 
@@ -24,6 +27,8 @@ A traditional household ledger asks **how much** you spent. worthit asks **wheth
 
 ## ✨ What's inside
 
+### Works in the live demo (device-only)
+
 | | |
 |---|---|
 | 🏦 **Bank-statement view** | Income and expenses on a single timeline, grouped by day. |
@@ -32,30 +37,44 @@ A traditional household ledger asks **how much** you spent. worthit asks **wheth
 | 🎭 **Personality diagnosis (5 types)** | Updated to weigh good/bad ratio. |
 | 📅 **Monthly chart + budget tracker** | 6-month trend + projected overrun. |
 | 🔄 **Recurring transactions** | Rent / subscriptions auto-log on app open. |
-| 🏷️ **Custom categories** | Edit emoji, color, kind. Synced to cloud. |
+| 🏷️ **Custom categories** | Edit emoji, color, kind. |
 | 📤 **CSV import / export** | Full round-trip with duplicate detection. |
-| ☁️ **Cloud sync (Supabase)** | Google OAuth + Row Level Security. Works offline as PWA. |
+| 📴 **Offline PWA** | Add to home screen; works without a connection. |
 | 🌗 **Dark / Light / System** | + small/medium/large font scaling. |
 | 🌐 **i18n (ja / en)** | Auto-detected from browser, switchable in Settings. |
 | 🔁 **Live update banner** | Polls for new deployments, prompts user to reload. |
-| 🧪 **53 unit tests** | Pure functions: scoring, advice, period, CSV, recurring math, subscription audit. |
-| 💳 **Stripe Pro tier (¥480/月)** | Checkout + Customer Portal + Webhook → Supabase sync. |
-| 📄 **PDF reports (Pro)** | Client-side jsPDF + html2canvas, lazy-loaded so it costs zero on first load. |
-| 📷 **Receipt images** | Compressed client-side, stored in Supabase Storage with RLS. Pro: unlimited, free: 3/mo. |
-| 🧹 **Subscription declutter** | Audits your recurring rules against your satisfaction history. |
-| 👨‍👩‍👧 **Household sharing (Pro)** | Invite family members via link; share transactions in real-time. |
-| 📝 **Notion auto-sync (Pro)** | Every new transaction also appears in your Notion database. |
-| 🤖 **AI Personal FP** | Groq (Llama 3.3) primary + Gemini Flash fallback. Free 3/mo, Pro unlimited. |
+| 🧪 **Unit tests + CI** | Vitest on pure functions (scoring, advice, period, CSV, recurring math, subscription audit), run with lint, type check and build on every push. |
+
+Pro features that run on the device (PDF reports via client-side jsPDF, per-category budgets, the full subscription declutter view) are shown as **"準備中" (coming soon)** in the demo. Nothing is sold.
+
+### Designed and built, not deployed (code kept as a design record)
+
+| | |
+|---|---|
+| ☁️ **Cloud sync (Supabase)** | Google OAuth + Row Level Security, one-time LocalStorage → cloud migration. |
+| 💳 **Stripe Pro tier (¥480/月 planned)** | Checkout + Customer Portal + Webhook → Supabase sync (`api/`). |
+| 📷 **Receipt images** | Compressed client-side, stored in Supabase Storage with RLS. |
+| 👨‍👩‍👧 **Household sharing** | Invite family members via link; share transactions in real-time. |
+| 📝 **Notion auto-sync** | Every new transaction also appears in your Notion database. |
+| 🤖 **AI Personal FP** | Groq (Llama 3.3) primary + Gemini Flash fallback, via a serverless function. |
+
+The demo hides the entry points for these features, and `api/` is excluded from deployment (`.vercelignore`). Known open items for the cloud version are in [`docs/SECURITY_RLS_AUDIT.md`](./docs/SECURITY_RLS_AUDIT.md) and [`docs/OPERATIONS.md`](./docs/OPERATIONS.md).
 
 ## 🚀 Try it
 
 → **[worthit-sigma.vercel.app](https://worthit-sigma.vercel.app)**
 
-You can use it without an account (local-only mode), or sign in with Google to sync across devices. Click **"まずはサンプルデータで試してみる"** to seed a few weeks of fake data and see the advice engine in action.
+No account needed: everything is saved in your browser on this device. Click **"まずはサンプルデータで試してみる"** to seed a few weeks of fake data and see the advice engine in action.
 
 > 📱 Add it to your phone's home screen for a native-feeling install (PWA).
+>
+> ⚠️ Clearing browser data deletes your records. Use **CSV export** in Settings to keep a copy.
 
 ## 🏗️ Architecture
+
+**Live demo:** Vercel serves the static PWA; all logic and data stay in the browser (LocalStorage). No serverless functions are deployed.
+
+**Cloud design (in the repo, not deployed):**
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -77,7 +96,7 @@ You can use it without an account (local-only mode), or sign in with Google to s
                             └────────────┘
 ```
 
-Every component falls back to LocalStorage when Supabase env vars are missing — the app **never breaks** when you fork it. Sign-in is optional; cloud sync is opt-in.
+Every component falls back to LocalStorage when Supabase env vars are missing — the app **never breaks** when you fork it. That fallback is exactly how the live demo runs today.
 
 Deep dive → [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
 
@@ -105,10 +124,10 @@ The process is documented honestly in three companion docs:
 | Language     | **TypeScript** (strict, `noUnusedLocals`, etc.)         | Catches the 80% of bugs that would surface in user testing.                          |
 | Styling      | **Tailwind 3** (`dark:` class strategy)                 | Single source of truth for theming; dark mode without context-pumping.              |
 | State        | React **Context** (Settings · Auth · Categories) + hooks | No Redux. The data is too small to justify it.                                       |
-| Backend      | **Supabase** (Postgres + Auth + RLS)                    | Auth, DB, and RLS in one — chose this over Firebase for SQL familiarity.            |
+| Backend      | **Supabase** (Postgres + Auth + RLS) — design record, not deployed | Auth, DB, and RLS in one — chose this over Firebase for SQL familiarity.            |
 | Charts       | **Recharts** (lazy-loaded)                              | Lazy import keeps initial bundle ~260 KB.                                            |
 | PWA          | **vite-plugin-pwa** (Workbox)                            | Offline shell + auto-update.                                                         |
-| Testing      | **Vitest** (43 unit tests)                              | Same toolchain as Vite; ESM-first; fast.                                             |
+| Testing      | **Vitest** + GitHub Actions CI                          | Same toolchain as Vite; ESM-first; fast.                                             |
 | Hosting      | **Vercel** (auto-deploy from `git push`)                | Free tier, instant cache invalidation, preview URLs.                                 |
 
 ## 🪓 Production war stories
@@ -164,7 +183,7 @@ Then run [`supabase/schema.sql`](./supabase/schema.sql) in your Supabase SQL Edi
 ### Other commands
 
 ```bash
-npm test        # Run vitest (43 tests)
+npm test        # Run vitest
 npm run build   # Production build (tsc + vite build + PWA precache)
 npm run lint    # ESLint
 ```
@@ -223,6 +242,7 @@ src/
 | 7 | ✅ Shipped | **Receipt images** + **Subscription declutter** + tighter free-tier caps |
 | 8 | ✅ Shipped | **Household sharing** (RLS rewrite) + **Notion auto-sync** |
 | 9 | ✅ Shipped | **AI Personal FP** (Groq + Gemini, free 3/mo) |
+| 10 | ✅ Dec 2026 | **Relaunched as a device-only demo**: server keys removed, `api/` excluded from deploy, cloud-only entry points hidden, legal pages shortened |
 | ∞ | 💭 Maybe | Plaid bank link, voice input, recurring auto-classification |
 
 ## 📜 License

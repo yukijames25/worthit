@@ -2,6 +2,8 @@
 
 A walkthrough of how the app is structured, why each piece exists, and where the interesting trade-offs sit. Aimed at someone (a reviewer, a future-self, or a colleague) who has 10 minutes and wants to understand the system before reading any code.
 
+> **Status (Dec 2026):** the live site is a device-only demo. It runs in LocalStorage mode with no Supabase, no Google sign-in and no serverless functions (`api/` is excluded by `.vercelignore`). The Supabase, Stripe, Notion and AI parts below are kept as a **design record**: the code is in the repo, but it is not deployed.
+
 ---
 
 ## 1. System context
